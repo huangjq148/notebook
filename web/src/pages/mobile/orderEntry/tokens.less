@@ -1,0 +1,36 @@
+// 移动端订单页专用设计令牌（见 docs/design/mobile-order-ui-spec.md 第 3 节）
+// 只放变量，不产出任何 CSS，避免各模块重复引入时互相污染。
+// 底色为纯白 + 中性灰阶：卡片与页面同为白，靠 1px 描边和轻阴影分层，不再有暖纸调。
+
+@paper: #ffffff; // 页面底色
+@paper-2: #f2f3f5; // 分段控件底、行号徽标
+@surface: #ffffff; // 卡片、吸底栏、浮层
+@surface-2: #f7f8fa; // 字段格底
+
+@ink: #1d2129; // 主文字
+@ink-2: #4e5969; // 次要文字
+@ink-3: #86909c; // 继承值 / 占位（仅非必要信息可用）
+
+@line: #e5e6eb; // 卡片描边
+@line-2: #d9dce1; // 虚线按钮、chip 描边
+
+@indigo: #1e3a5f; // 导航 / 主按钮 / 售价
+@indigo-2: #2c5282; // 按下态
+@indigo-ghost: #edf1f7;
+
+@cinnabar: #a83a2c; // 提交 / 删除 / 负毛利
+@cinnabar-2: #8e2f23;
+@jade: #2f6b4f; // 正毛利 / 成功
+
+@r-s: 6px;
+@r-m: 10px;
+@r-l: 14px;
+@r-xl: 20px;
+
+@sh-1: 0 1px 2px rgba(15, 23, 42, 0.05);
+@sh-2: 0 2px 10px rgba(15, 23, 42, 0.07);
+@sh-3: 0 14px 40px rgba(15, 23, 42, 0.13);
+
+// 全系统字体，零网络依赖（局域网可能断网）
+@font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif;
+@font-mono: ui-monospace, 'SF Mono', 'Roboto Mono', Menlo, monospace;

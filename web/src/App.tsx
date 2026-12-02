@@ -1,6 +1,7 @@
 import { ConfigProvider, theme } from 'antd';
 import { RouterProvider } from 'react-router-dom';
 import router from '@/routes';
+import ViewModeEntry from '@/components/ViewModeEntry';
 import './App.css';
 
 // Ant Design 主题配置 - 使用蓝色系设计系统颜色
@@ -212,6 +213,8 @@ const antdTheme = {
 function App() {
   return (
     <ConfigProvider theme={antdTheme}>
+      {/* 手机上默认进移动端订单页，见 utils/device.ts */}
+      <ViewModeEntry />
       <RouterProvider router={router} />
     </ConfigProvider>
   );

@@ -1,4 +1,4 @@
-import { MenuFoldOutlined, MenuUnfoldOutlined, UserOutlined } from '@ant-design/icons';
+import { MenuFoldOutlined, MenuUnfoldOutlined, MobileOutlined, UserOutlined } from '@ant-design/icons';
 import { Button, Dropdown, List, Modal, Space, Tag, theme } from 'antd';
 import { Header } from 'antd/es/layout/layout';
 import React, { useEffect, useState } from 'react';
@@ -7,6 +7,7 @@ import { useUser } from '@/store';
 import { useNavigate } from 'react-router-dom';
 import { getTokenList } from '@/utils';
 import { setToken, deleteCatchToken } from '@/utils';
+import { getViewMode, isMobileDevice, setViewMode } from '@/utils/device';
 
 const LayoutHeader = (props: { collapsed: boolean; setCollapsed: (val: boolean) => void }) => {
   const { collapsed, setCollapsed } = props;
@@ -25,6 +26,14 @@ const LayoutHeader = (props: { collapsed: boolean; setCollapsed: (val: boolean) 
     token: '',
   });
   const [switchModalOpen, setSwitchModalOpen] = useState(false);
+
+  // 手机设备、或用户主动选了电脑版时，才露出「移动版」回切入口
+  const showMobileEntry = isMobileDevice() || getViewMode() === 'pc';
+
+  const goMobile = () => {
+    setViewMode('mobile');
+    navigate('/mobile/orders', { replace: true });
+  };
 
   const loadTokenList = () => {
     const tokenListCatch = getTokenList();
@@ -162,6 +171,12 @@ const LayoutHeader = (props: { collapsed: boolean; setCollapsed: (val: boolean) 
         onClick: () => setCollapsed(!collapsed),
       })}
       <div className={styles.action}>
+        {/* 手机上进电脑版后给一条回程路；电脑端默认不显示，避免干扰 */}
+        {showMobileEntry ? (
+          <Button type="text" size="small" icon={<MobileOutlined />} onClick={goMobile}>
+            移动版
+          </Button>
+        ) : null}
         <UserInfo />
       </div>
     </Header>

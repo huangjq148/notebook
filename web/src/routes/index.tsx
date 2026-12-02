@@ -27,9 +27,25 @@ export const routes: Router[] = [
       },
     ],
   },
+  // 移动端订单（PRD v1.5）：四个页面，一个核心。都不进桌面端布局与菜单。
   {
     path: '/mobile/orders',
-    element: lazyLoad('@/pages/mobile/orders'),
+    element: lazyLoad('@/pages/mobile/myOrders'),
+    hideInMenu: true,
+  },
+  {
+    path: '/mobile/orders/new',
+    element: lazyLoad('@/pages/mobile/orderEntry'),
+    hideInMenu: true,
+  },
+  {
+    path: '/mobile/orders/drafts',
+    element: lazyLoad('@/pages/mobile/orderDrafts'),
+    hideInMenu: true,
+  },
+  {
+    path: '/mobile/orders/detail/:id',
+    element: lazyLoad('@/pages/mobile/orderDetail'),
     hideInMenu: true,
   },
   {

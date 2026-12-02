@@ -1,0 +1,115 @@
+@import '../tokens.less';
+
+.datebar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 12px;
+  position: relative;
+}
+
+.label {
+  flex: none;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: @ink-3;
+}
+
+// 非今天（补录）时变色，避免「忘了改日期」
+.labelWarn {
+  color: @cinnabar;
+  font-weight: 500;
+}
+
+.chips {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  // 320px 窄屏放不下三个 chip 时横向滚，不要挤掉右边的日期按钮
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 9px 12px;
+  border: 1px solid @line-2;
+  border-radius: 99px;
+  background: transparent;
+  font-size: 12px;
+  color: @ink-2;
+  font-family: inherit;
+  white-space: nowrap;
+  transition: 0.15s;
+
+  em {
+    font-family: @font-mono;
+    font-size: 10px;
+    font-style: normal;
+    opacity: 0.65;
+  }
+}
+
+.chipOn {
+  background: @indigo;
+  border-color: @indigo;
+  color: #fff;
+
+  em {
+    opacity: 0.7;
+  }
+}
+
+// 右侧 antd DatePicker：压成和 chip 同高的一枚按钮，默认无边框（由本类接管）
+.picker {
+  flex: none;
+  width: 86px;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid @line-2;
+  border-radius: 99px;
+  background: transparent;
+  transition: 0.15s;
+
+  // antd 自己带 padding / 14px 字号 / 左侧留白，这里统一到 chip 的规格
+  :global(.ant-picker-input) > input {
+    font-size: 12px;
+    color: @ink-2;
+    cursor: pointer;
+  }
+
+  :global(.ant-picker-suffix) {
+    margin-inline-start: 2px;
+    color: @ink-3;
+    font-size: 16px;
+    line-height: 1;
+    pointer-events: none;
+  }
+
+  &:hover {
+    border-color: @ink-3;
+  }
+}
+
+// 补录（非今天）：跟左侧标签同色，一眼看出日期被改过
+.pickerOn {
+  border-color: @cinnabar;
+  background: fade(@cinnabar, 6%);
+
+  :global(.ant-picker-input) > input {
+    color: @cinnabar;
+  }
+
+  :global(.ant-picker-suffix) {
+    color: @cinnabar;
+  }
+}

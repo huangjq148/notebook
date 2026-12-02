@@ -6,7 +6,6 @@ import {
   ProductOutlined,
   StockOutlined,
 } from '@ant-design/icons';
-import { Navigate } from 'react-router-dom';
 import { flattenMenu, generateMenuKeys } from '../utils';
 import lazyLoad from '../utils/lazyLoad';
 import AdminRoute from '@/components/AdminRoute';
@@ -110,11 +109,8 @@ const menuRoutes: Router[] = [
     roles: ['admin'],
     element: <AdminRoute>{lazyLoad('@/pages/operationLog')}</AdminRoute>,
   },
-  {
-    path: '/',
-    hideInMenu: true,
-    element: <Navigate to="/overview" />,
-  },
+  // 根路径不做重定向：手机/电脑的落地页由 components/ViewModeEntry 统一决定，
+  // 两个地方都跳会互相抢方向。
 ];
 
 export const routeWithKey = flattenMenu(generateMenuKeys(menuRoutes));

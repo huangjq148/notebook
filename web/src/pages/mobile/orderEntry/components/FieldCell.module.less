@@ -1,0 +1,61 @@
+@import '../tokens.less';
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 5px 7px;
+  background: @surface-2;
+  border: 1px solid @line;
+  border-radius: @r-s;
+  transition: 0.14s;
+}
+
+.field:focus-within {
+  background: #fff;
+  border-color: @indigo;
+  box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.07);
+}
+
+.label {
+  flex: none;
+  font-size: 10px;
+  color: @ink-3;
+  letter-spacing: 0.02em;
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  padding: 0;
+  font-family: @font-mono;
+  font-size: 13px;
+  font-weight: 500;
+  color: @ink;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  text-align: left;
+}
+
+.input::placeholder {
+  color: @ink-3;
+}
+
+// 售价：靛蓝 600，与进价形成主次
+.sell .input {
+  color: @indigo;
+  font-weight: 600;
+}
+
+.invalid {
+  border-color: @cinnabar;
+  background: rgba(168, 58, 44, 0.06);
+}
+
+.invalid .input {
+  color: @cinnabar;
+}

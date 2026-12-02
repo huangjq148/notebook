@@ -1,0 +1,236 @@
+@import './tokens.less';
+
+.page {
+  display: flex;
+  flex-direction: column;
+  // 定高（不是 min-height），吸底合计栏才不会被卡片列顶出屏幕
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: @paper;
+  color: @ink;
+  font-family: @font-sans;
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+
+  input {
+    outline: none;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+// 零优先级重置，见 Home.module.less 里的说明：不能被任何按钮类抢走样式
+:where(.page) :where(input, button) {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+:where(.page) :where(button) {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.navText {
+  padding: 8px 0 8px 12px;
+  font-size: 12.5px;
+  color: @indigo;
+}
+
+// 客户姓名：一次录入只有这一个客户，所以不放在卡片里，整页只出现一次
+.contactBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 12px;
+}
+
+.contactLabel {
+  flex: none;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: @ink-3;
+}
+
+.contactField {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid @line-2;
+  border-radius: @r-s;
+  background: @surface;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.contactField:focus-within {
+  border-color: @indigo;
+  box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.07);
+}
+
+.contactFieldError {
+  border-color: @cinnabar;
+}
+
+.contactInput {
+  width: 100%;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: @ink;
+}
+
+.contactInput::placeholder {
+  color: @ink-3;
+  font-weight: 400;
+}
+
+.contactCount {
+  flex: none;
+  font-family: @font-mono;
+  font-size: 10.5px;
+  color: @ink-3;
+  font-variant-numeric: tabular-nums;
+}
+
+.contactError {
+  flex: none;
+  margin: -6px 16px 8px;
+  font-size: 11.5px;
+  color: @cinnabar;
+}
+
+.contactPrompt {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 16px 10px;
+  padding: 8px 10px;
+  border-radius: @r-s;
+  background: rgba(168, 58, 44, 0.055);
+  font-size: 11.5px;
+  color: @ink-2;
+}
+
+.contactPromptText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contactPromptAction {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: @cinnabar;
+}
+
+.contactPromptIgnore {
+  flex: none;
+  margin-left: auto;
+  font-size: 11.5px;
+  color: @ink-3;
+}
+
+.shake {
+  animation: contactShake 0.32s ease-in-out;
+}
+
+@keyframes contactShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+
+.banner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 16px 10px;
+  padding: 8px 12px;
+  border-radius: @r-s;
+  background: @indigo-ghost;
+  font-size: 11.5px;
+  color: @indigo;
+
+  button {
+    margin-left: auto;
+    font-size: 11.5px;
+    color: @cinnabar;
+    padding: 4px 0 4px 10px;
+  }
+}
+
+.bannerWarn {
+  background: rgba(168, 58, 44, 0.06);
+  color: @cinnabar;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 16px;
+  scrollbar-width: none;
+}
+
+.scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 8px;
+}
+
+// 虚线「再加一条」：形状上像纸单的最后一行
+.addRow {
+  width: 100%;
+  height: 46px;
+  margin: 2px 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px dashed @line-2;
+  border-radius: @r-m;
+  background: transparent;
+  color: @ink-2;
+  font-size: 13px;
+}
+
+.addRow:active {
+  background: @paper-2;
+  border-color: @ink-3;
+}

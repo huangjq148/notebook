@@ -1,0 +1,130 @@
+@import '../tokens.less';
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 96px;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 48px);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(29, 33, 41, 0.9);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  z-index: 120;
+  animation: toastIn 0.18s ease-out;
+}
+
+.mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.34);
+  display: flex;
+  align-items: flex-end;
+  z-index: 130;
+  animation: fadeIn 0.16s ease-out;
+}
+
+.sheet {
+  width: 100%;
+  background: @surface;
+  border-radius: @r-xl @r-xl 0 0;
+  padding: 20px 18px calc(18px + env(safe-area-inset-bottom));
+  box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.16);
+  animation: sheetIn 0.2s ease-out;
+}
+
+.sheetTitle {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: @ink;
+}
+
+.sheetDesc {
+  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: @ink-2;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.cancel,
+.confirm {
+  flex: 1;
+  height: 46px;
+  border: 0;
+  border-radius: @r-m;
+  font-size: 14.5px;
+  font-weight: 600;
+  font-family: inherit;
+}
+
+.cancel {
+  background: @paper-2;
+  color: @ink-2;
+}
+
+.confirm {
+  background: @indigo;
+  color: #fff;
+}
+
+.confirm.danger {
+  background: @cinnabar;
+}
+
+.cancel:active {
+  background: darken(@paper-2, 4%);
+}
+
+.confirm:active {
+  background: @indigo-2;
+}
+
+.confirm.danger:active {
+  background: @cinnabar-2;
+}
+
+.confirm:disabled {
+  opacity: 0.72;
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheetIn {
+  from {
+    transform: translateY(24px);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}

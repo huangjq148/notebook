@@ -1,0 +1,148 @@
+@import '../tokens.less';
+
+// 深色蒙层比 Sheet 更暗：图片本身是浅色纸面，浅蒙层会看不出边界
+.mask {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  display: flex;
+  flex-direction: column;
+  // 接近不透明：背后页面顶栏的「导出图片」会透出来和预览标题叠字
+  background: rgba(20, 16, 12, 0.97);
+  animation: fadeIn 0.16s ease-out;
+
+  // 预览层不是 .page 的后代，按钮重置要自己来一份（同样压到零优先级）
+  :where(button) {
+    border: 0;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    font-family: inherit;
+    color: inherit;
+  }
+}
+
+.head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: calc(8px + env(safe-area-inset-top)) 16px 8px;
+  color: #fff;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  letter-spacing: 0.01em;
+  color: #fff;
+  opacity: 0.9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.close {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 15px;
+  color: #fff;
+  opacity: 0.72;
+}
+
+.close:active {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 18px;
+  // 图片按块级排列，不用 flex 居中：flex 下 max-height/max-width 会互相打架，
+  // 长图被撑成超宽后横向被裁掉一列数字
+  text-align: center;
+}
+
+// 默认铺满宽度：表格图上有 5 列数字，缩到整屏高会看不清
+.image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+  -webkit-touch-callout: default; // 明确允许长按呼出「存储图像」
+  user-select: auto;
+}
+
+// 点一下切成整张一屏的概览
+.imageWhole {
+  width: auto;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.foot {
+  flex: none;
+  padding: 10px 16px calc(14px + env(safe-area-inset-bottom));
+}
+
+.hint {
+  margin: 0 0 10px;
+  text-align: center;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+}
+
+.ghost,
+.primary {
+  height: 48px;
+  border-radius: @r-m;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ghost {
+  flex: 0 0 96px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.primary {
+  flex: 1;
+  background: @indigo;
+  color: #fff;
+}
+
+.primary:disabled {
+  opacity: 0.6;
+}
+
+.ghost:active {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.primary:active {
+  background: @indigo-2;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

@@ -1,0 +1,186 @@
+@import '../tokens.less';
+
+.home {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  // 顶部留出刘海/状态栏高度：浏览器内 env=0 无影响，加到桌面/PWA 时才不吃字
+  padding: calc(10px + env(safe-area-inset-top)) 16px 12px;
+  background: @paper;
+  transition: padding 0.18s ease;
+}
+
+// 滚动后：副标题收起、标题降级，顶栏从 68px 收到 56px。
+// 分隔线用 inset 阴影而不是 border，避免多 1px 触发布局跳动。
+.homeCompact {
+  padding-top: calc(5px + env(safe-area-inset-top));
+  padding-bottom: 7px;
+  box-shadow: inset 0 -1px 0 @line;
+}
+
+.homeText {
+  flex: 1;
+  min-width: 0;
+}
+
+.homeTitle {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: @ink;
+  transition: font-size 0.18s ease;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.homeCompact .homeTitle {
+  font-size: 17px;
+}
+
+.homeSubtitle {
+  max-height: 18px;
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: @ink-3;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: max-height 0.18s ease, margin-top 0.18s ease, opacity 0.14s ease;
+}
+
+.homeCompact .homeSubtitle {
+  max-height: 0;
+  margin-top: 0;
+  opacity: 0;
+}
+
+.actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin-right: -10px;
+}
+
+// 顶栏图标钮统一 44px 命中区（iOS 最小可点尺寸）+ 21px 图标
+.iconButton {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  background: transparent;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: @ink-2;
+  padding: 0;
+  transition: background 0.15s ease;
+}
+
+.iconButton:active {
+  background: @paper-2;
+}
+
+.iconButton:disabled {
+  opacity: 0.35;
+}
+
+// 「电脑版」：带图标的小号文字按钮，比两个图标轻一档，
+// 触控区仍有 32px 高，不会因为怕误触而做小
+.desktop {
+  flex: none;
+  height: 32px;
+  // 与两个 44px 圆钮之间的视觉间隔对齐（图标间隙 23px ≈ 2 + 10 + 9）
+  margin-left: 10px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 12px;
+  color: @ink-2;
+  letter-spacing: 0.01em;
+  transition: background 0.15s ease;
+}
+
+.desktop:active {
+  background: @paper-2;
+}
+
+.badge {
+  position: absolute;
+  top: 5px;
+  right: 3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: @cinnabar;
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 600;
+  font-style: normal;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid @paper;
+  font-family: @font-mono;
+}
+
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: calc(6px + env(safe-area-inset-top)) 16px 12px;
+  background: @paper;
+}
+
+.back {
+  width: 40px;
+  height: 40px;
+  margin-left: -9px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  border-radius: 50%;
+  color: @ink;
+  padding: 0;
+}
+
+.back:active {
+  background: @paper-2;
+}
+
+.title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: @ink;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.right {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: -6px;
+}

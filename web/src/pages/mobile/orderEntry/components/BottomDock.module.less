@@ -1,0 +1,94 @@
+@import '../tokens.less';
+
+.dock {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 16px calc(12px + env(safe-area-inset-bottom));
+  background: @surface;
+  border-top: 1px solid @line;
+  box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.05);
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+}
+
+.left {
+  flex: 1;
+  min-width: 0;
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 11.5px;
+  color: @ink-2;
+  font-variant-numeric: tabular-nums;
+
+  b {
+    font-family: @font-mono;
+    font-size: 13px;
+    font-weight: 600;
+    color: @ink;
+    letter-spacing: -0.01em;
+  }
+}
+
+.amount {
+  font-family: @font-mono;
+  font-size: 14px;
+  font-weight: 600;
+  color: @ink;
+  letter-spacing: -0.02em;
+  margin-left: 1px;
+}
+
+.profitLine {
+  margin-top: 3px;
+  font-size: 10.5px;
+  color: @ink-3;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+
+  span {
+    font-family: @font-mono;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: @jade;
+    letter-spacing: -0.01em;
+  }
+}
+
+.negative {
+  color: @cinnabar !important;
+}
+
+// 朱砂实底：全屏唯一的暖色，提交是「盖章」不是「保存」
+.submit {
+  flex: none;
+  height: 44px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: @r-m;
+  background: @cinnabar;
+  color: #fff;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  box-shadow: 0 3px 12px rgba(168, 58, 44, 0.28);
+  transition: 0.15s;
+}
+
+.submit:active {
+  background: @cinnabar-2;
+  transform: translateY(1px);
+}
+
+.submit[aria-busy='true'] {
+  opacity: 0.8;
+  pointer-events: none;
+}

@@ -3,6 +3,7 @@ import { Button, Checkbox, Form, Input, message } from 'antd';
 import { useState } from 'react';
 import { login } from '@/services/auth';
 import { setToken } from '@/utils/auth';
+import { resolveHomePath } from '@/utils/device';
 import { useNavigate } from 'react-router-dom';
 import { useUser } from '@/store';
 import styles from '../index.module.less';
@@ -25,7 +26,8 @@ const Password = () => {
       // 老库无 roles 列时后端会回落为 user，因此这里不会出现「没有角色」的空态。
       setRoles(result.roles);
       message.success('登录成功');
-      navigate('/overview');
+      // 手机登录完直接进移动端订单页，电脑还是概览
+      navigate(resolveHomePath(), { replace: true });
     } finally {
       setLoading(false);
     }

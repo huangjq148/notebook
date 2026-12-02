@@ -59,13 +59,15 @@ func OrderStatistics(c *fiber.Ctx) error {
 		SellMoney string `db:"sellMoney" json:"sellMoney"`
 		Number    string `db:"number" json:"number"`
 		OtherCost string `db:"otherCost" json:"otherCost"`
+		// OrderCount 单数（行数），移动端首页汇总条需要
+		OrderCount string `db:"orderCount" json:"orderCount"`
 	}
 
 	var result StatisticsInfo
 	whereSql, paramValues := handleSearchCondition(c)
 	db := database.DBConn
 
-	finalSql := "select IFNULL(sum(t.buyPrice*t.number),0) buyMoney,IFNULL(sum(t.sellPrice*t.number),0) sellMoney,IFNULL(sum(t.number),0) number, IFNULL(sum(t.otherCost),0) otherCost from t_order t " + whereSql
+	finalSql := "select IFNULL(sum(t.buyPrice*t.number),0) buyMoney,IFNULL(sum(t.sellPrice*t.number),0) sellMoney,IFNULL(sum(t.number),0) number, IFNULL(sum(t.otherCost),0) otherCost, COUNT(1) orderCount from t_order t " + whereSql
 
 	db.Get(&result, finalSql, paramValues...)
 
@@ -131,7 +133,14 @@ func RevokeStockOrder(c *fiber.Ctx) error {
 }
 
 // QueryOrderList 查询订单列表
+//
+// 默认走通用分页（条件之间是 AND）。移动端搜索框只有一个输入框，语义是
+// 「姓名 或 产品名 命中即可」，因此 keyword 走单独分支，其余参数保持原行为。
 func QueryOrderList(c *fiber.Ctx) error {
+	if keyword := strings.TrimSpace(c.Query("keyword")); keyword != "" {
+		return queryOrderListByKeyword(c, keyword)
+	}
+
 	type OrderQueryCondition struct {
 		Table           string `table:"t_order"`
 		Name            string `db:"name" json:"name" op:"like"`
@@ -149,6 +158,51 @@ func QueryOrderList(c *fiber.Ctx) error {
 	}
 
 	return c.JSON(response.Success(result, "查询成功"))
+}
+
+// queryOrderListByKeyword 按关键字在「姓名 / 产品名」上做 OR 匹配。
+// 分页参数与 QueryPage 的约定保持一致，并给 pageSize 加上限，防止一次拉全表。
+func queryOrderListByKeyword(c *fiber.Ctx, keyword string) error {
+	userId := utils.GetUserId(c)
+	pageSize, _ := strconv.Atoi(c.Query("pageSize", "20"))
+	current, _ := strconv.Atoi(c.Query("current", "1"))
+	if pageSize <= 0 || pageSize > 100 {
+		pageSize = 20
+	}
+	if current <= 0 {
+		current = 1
+	}
+
+	like := "%" + keyword + "%"
+	where := " where createUser=? and (name like ? or contact like ?)"
+	args := []interface{}{userId, like, like}
+
+	// 移动端首页的日期档位与搜索框会同时生效，这里不能把日期条件丢掉，
+	// 否则「近 7 天 + 搜姓名」会变成搜全部历史。
+	if start := strings.TrimSpace(c.Query("startCreateDate")); start != "" {
+		where += " and orderTime >= ?"
+		args = append(args, start)
+	}
+	if end := strings.TrimSpace(c.Query("endCreateDate")); end != "" {
+		where += " and orderTime <= ?"
+		args = append(args, end)
+	}
+
+	db := database.DBConn
+
+	orders := []model.Order{}
+	pageArgs := append(append([]interface{}{}, args...), (current-1)*pageSize, pageSize)
+	if err := db.Select(&orders, "select * from t_order"+where+" order by createTime desc, id desc limit ?,?",
+		pageArgs...); err != nil {
+		return c.JSON(response.Error("查询失败"))
+	}
+
+	var total int
+	if err := db.Get(&total, "select count(1) from t_order"+where, args...); err != nil {
+		return c.JSON(response.Error("统计失败"))
+	}
+
+	return c.JSON(response.Success(fiber.Map{"content": orders, "total": total}, "查询成功"))
 }
 
 // DeleteOrder 删除订单
@@ -262,4 +316,115 @@ func QueryProductsByOrders(c *fiber.Ctx) error {
 
 	database.QueryListBySql(sql, &result, userId)
 	return c.JSON(fiber.Map{"status": "success", "message": "查询成功", "data": result})
+}
+
+// ---------------------------------------------------------------- 移动端联想
+//
+// 移动端录入页要在「选完产品」后一次性带出上次进价/售价/数量/其他费用，
+// 逐个产品查订单会变成 N 次请求，所以这里一次把所有产品的最新成交价拉回来，
+// 前端缓存到本地后按产品名查表即可。
+//
+// recentNameLimit 是单个列表的返回上限：家用账本量级下 500 条足够覆盖
+// 常用名称，避免极端情况把整个 t_order 拉成响应体。
+const recentNameLimit = 500
+
+// RecentProductPrice 产品最近一次成交的价格与数量
+type RecentProductPrice struct {
+	Name          string `db:"name" json:"name"`
+	BuyPrice      string `db:"buyPrice" json:"buyPrice"`
+	SellPrice     string `db:"sellPrice" json:"sellPrice"`
+	Number        string `db:"number" json:"number"`
+	OtherCost     string `db:"otherCost" json:"otherCost"`
+	LastOrderTime string `db:"lastOrderTime" json:"lastOrderTime"`
+}
+
+// RecentContact 联系人最近一次下单时间，用于联想列表按最近使用排序
+type RecentContact struct {
+	Name          string `db:"name" json:"name"`
+	LastOrderTime string `db:"lastOrderTime" json:"lastOrderTime"`
+}
+
+// QueryRecentProducts 查询产品最近一次成交价（GET /order/products/recent）
+//
+// 取每个产品名 id 最大（即最近录入）的一条订单；从未下过单但已在 t_product
+// 建档的产品，用档案里的默认进价/售价兜底，保证「新产品也能带价」。
+func QueryRecentProducts(c *fiber.Ctx) error {
+	userId := utils.GetUserId(c)
+	items := []RecentProductPrice{}
+
+	// max(id) 而不是 max(createTime)：createTime 在历史数据里可能只到日期，
+	// 同一天多条会分不出先后，自增 id 才是稳定的「最后一条」。
+	sql := `select o.name,
+       IFNULL(o.buyPrice,'') buyPrice,
+       IFNULL(o.sellPrice,'') sellPrice,
+       IFNULL(o.number,'') number,
+       IFNULL(o.otherCost,'0') otherCost,
+       IFNULL(o.orderTime,'') lastOrderTime
+  from t_order o
+  join (select name as keyName, max(id) as maxId
+          from t_order
+         where createUser=? and name is not null and name<>''
+         group by name) latest on latest.maxId = o.id
+ where o.createUser=?
+ order by o.id desc
+ limit ?`
+
+	if err := database.DBConn.Select(&items, sql, userId, userId, recentNameLimit); err != nil {
+		return c.JSON(response.Error("查询产品历史价格失败"))
+	}
+
+	seen := make(map[string]struct{}, len(items))
+	for _, item := range items {
+		seen[item.Name] = struct{}{}
+	}
+
+	type productRow struct {
+		Name      string `db:"name"`
+		BuyPrice  string `db:"buyPrice"`
+		SellPrice string `db:"sellPrice"`
+	}
+	products := []productRow{}
+	if err := database.DBConn.Select(&products,
+		"select name, IFNULL(buyPrice,'') buyPrice, IFNULL(sellPrice,'') sellPrice from t_product where createUser=? and name is not null and name<>''",
+		userId); err != nil {
+		// 兜底来源失败不影响主流程：历史价已经拿到了
+		return c.JSON(response.Success(items, "查询成功"))
+	}
+
+	for _, product := range products {
+		if _, ok := seen[product.Name]; ok {
+			continue
+		}
+		items = append(items, RecentProductPrice{
+			Name:      product.Name,
+			BuyPrice:  product.BuyPrice,
+			SellPrice: product.SellPrice,
+			Number:    "1",
+			OtherCost: "0",
+		})
+	}
+
+	return c.JSON(response.Success(items, "查询成功"))
+}
+
+// QueryRecentContacts 查询联系人最近一次下单时间（GET /order/contacts/recent）
+func QueryRecentContacts(c *fiber.Ctx) error {
+	userId := utils.GetUserId(c)
+	items := []RecentContact{}
+
+	sql := `select o.contact as name, IFNULL(o.orderTime,'') lastOrderTime
+  from t_order o
+  join (select contact as keyName, max(id) as maxId
+          from t_order
+         where createUser=? and contact is not null and contact<>''
+         group by contact) latest on latest.maxId = o.id
+ where o.createUser=?
+ order by o.id desc
+ limit ?`
+
+	if err := database.DBConn.Select(&items, sql, userId, userId, recentNameLimit); err != nil {
+		return c.JSON(response.Error("查询联系人失败"))
+	}
+
+	return c.JSON(response.Success(items, "查询成功"))
 }

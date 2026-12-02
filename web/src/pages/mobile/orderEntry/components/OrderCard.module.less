@@ -1,0 +1,268 @@
+@import '../tokens.less';
+
+.wrap {
+  position: relative;
+}
+
+.shell {
+  position: relative;
+  border-radius: @r-m;
+  overflow: hidden;
+  background: @cinnabar;
+}
+
+.card {
+  position: relative;
+  z-index: 1;
+  background: @surface;
+  border: 1px solid @line;
+  border-radius: @r-m;
+  padding: 9px 13px 10px;
+  transition: transform 0.18s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  touch-action: pan-y;
+}
+
+.card:focus-within {
+  border-color: @indigo;
+  box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.07);
+}
+
+// 左滑露出的删除区：与 ⋯ 菜单等效
+.swipeDelete {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 84px;
+  border: 0;
+  background: @cinnabar;
+  color: #fff;
+  font-size: 13px;
+  font-family: inherit;
+  z-index: 0;
+}
+
+.swipeDelete:disabled {
+  background: @line-2;
+  color: @ink-2;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 20px;
+}
+
+.no {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: #f2f3f5;
+  color: #86909c;
+  font-family: @font-mono;
+  font-size: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profit {
+  margin-left: auto;
+  flex: none;
+  font-family: @font-mono;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: @jade;
+  font-variant-numeric: tabular-nums;
+}
+
+.negative {
+  color: @cinnabar;
+}
+
+.more {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-right: -6px;
+  border: 0;
+  background: transparent;
+  color: @ink-3;
+  font-size: 15px;
+  line-height: 1;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+// 产品名是这张卡的主字段（姓名已上移到页面顶部）
+.productWrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.product {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: @ink;
+}
+
+.product::placeholder {
+  color: @ink-3;
+  font-weight: 400;
+}
+
+// 只在带出历史价时出现（见 OrderCard.tsx）
+.hintRow {
+  display: flex;
+  align-items: center;
+  height: 18px;
+  padding-left: 24px;
+  margin-top: 1px;
+}
+
+.priceHint {
+  flex: none;
+  font-family: @font-mono;
+  font-size: 9.5px;
+  color: @ink-3;
+  letter-spacing: -0.01em;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr 0.78fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.menuMask {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+}
+
+.menu {
+  position: absolute;
+  top: 28px;
+  right: 6px;
+  z-index: 31;
+  width: 152px;
+  padding: 4px;
+  background: @surface;
+  border: 1px solid @line;
+  border-radius: @r-m;
+  box-shadow: @sh-3;
+
+  button {
+    width: 100%;
+    height: 40px;
+    border: 0;
+    background: transparent;
+    border-radius: @r-s;
+    font-family: inherit;
+    font-size: 13px;
+    color: @ink;
+    text-align: left;
+    padding: 0 10px;
+  }
+
+  button:active {
+    background: @paper-2;
+  }
+}
+
+.menuDanger {
+  color: @cinnabar !important;
+}
+
+.menuDanger:disabled {
+  color: @ink-3 !important;
+}
+
+.error {
+  .card {
+    border-color: @cinnabar;
+  }
+}
+
+.errorText {
+  margin: 6px 2px 0;
+  font-size: 11.5px;
+  color: @cinnabar;
+}
+
+.prompt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: @r-s;
+  background: rgba(168, 58, 44, 0.055);
+  font-size: 11.5px;
+  color: @ink-2;
+}
+
+.promptText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.promptAction {
+  flex: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: @cinnabar;
+}
+
+.promptIgnore {
+  flex: none;
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: 11.5px;
+  color: @ink-3;
+}
+
+.shake {
+  animation: shake 0.32s ease-in-out;
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}

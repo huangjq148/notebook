@@ -1,0 +1,75 @@
+@import '../tokens.less';
+
+// 挂在 body 上按锚点定位（见 NameSuggest.tsx）：
+// 位置由内联样式给出，这里只负责外观与层级。
+// z-index：高于吸底合计栏(20)，低于 Sheet/Toast 弹层(120)
+.panel {
+  position: fixed;
+  z-index: 110;
+  box-sizing: border-box;
+  min-width: 148px;
+  max-width: 240px;
+  max-height: min(280px, 46vh);
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: @surface;
+  border: 1px solid @line;
+  border-radius: @r-m;
+  box-shadow: @sh-3;
+  font-family: @font-sans;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: contain;
+}
+
+.wide {
+  max-width: none;
+}
+
+.item {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  border-radius: @r-s;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.item:active,
+.active {
+  background: @paper-2;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: @ink;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  b {
+    font-weight: 600;
+    color: @indigo;
+  }
+}
+
+.rest {
+  color: @ink-3;
+}
+
+.hint {
+  flex: none;
+  font-size: 10.5px;
+  color: @ink-3;
+  font-family: @font-mono;
+}

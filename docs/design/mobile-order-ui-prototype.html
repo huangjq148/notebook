@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>移动端订单录入 · UI 设计方案 v1.0</title>
+<style>
+:root{
+  /* 纸 */
+  --paper:#F5F1E9;
+  --paper-2:#EFE9DE;
+  --surface:#FFFDF8;
+  --surface-2:#FAF7F0;
+
+  /* 墨 */
+  --ink:#191512;
+  --ink-2:#6B6355;
+  --ink-3:#A09789;
+  --line:#E6DFD2;
+  --line-2:#D5CABA;
+
+  /* 靛 · 常规动作与导航 */
+  --indigo:#1E3A5F;
+  --indigo-2:#2C5282;
+  --indigo-ghost:#EDF1F7;
+
+  /* 朱 · 一次性/不可逆动作 */
+  --cinnabar:#A83A2C;
+  --cinnabar-2:#8E2F23;
+  --cinnabar-ghost:#FBEDEA;
+
+  /* 竹 · 正毛利 */
+  --jade:#2F6B4F;
+
+  --r-s:6px; --r-m:10px; --r-l:14px; --r-xl:20px;
+  --sh-1:0 1px 2px rgba(50,38,20,.05);
+  --sh-2:0 2px 10px rgba(50,38,20,.07);
+  --sh-3:0 14px 40px rgba(50,38,20,.13);
+
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono","Roboto Mono",Menlo,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--paper);color:var(--ink);
+  font-family:var(--sans);font-size:15px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.5;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E");
+}
+.wrap{position:relative;z-index:1;max-width:940px;margin:0 auto;padding:0 32px 140px}
+h1,h2,h3,h4,p{margin:0}
+input,button{font-family:inherit;font-size:inherit;color:inherit}
+input{outline:none;border:0;background:transparent;padding:0;min-width:0;width:100%}
+button{border:0;background:none;cursor:pointer;padding:0}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+
+/* ─────────── HERO ─────────── */
+.hero{padding:96px 0 72px;border-bottom:1px solid var(--line)}
+.kicker{
+  font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--ink-3);font-family:var(--mono);margin-bottom:28px;
+}
+.hero h1{
+  font-size:46px;line-height:1.24;font-weight:600;letter-spacing:-.02em;
+  margin-bottom:26px;
+}
+.hero h1 em{font-style:normal;color:var(--indigo)}
+.lede{max-width:560px;font-size:15.5px;line-height:1.85;color:var(--ink-2)}
+.hero-meta{display:flex;gap:56px;margin-top:52px;flex-wrap:wrap}
+.hero-meta div span{
+  display:block;font-size:11px;letter-spacing:.1em;color:var(--ink-3);
+  font-family:var(--mono);margin-bottom:8px;
+}
+.hero-meta div b{font-size:14.5px;font-weight:500}
+
+/* ─────────── SECTION ─────────── */
+section{padding:76px 0 0}
+.s-head{display:flex;align-items:baseline;gap:16px;margin-bottom:14px}
+.s-idx{
+  font-family:var(--mono);font-size:11.5px;color:var(--cinnabar);
+  letter-spacing:.1em;padding-top:5px;
+}
+.s-head h2{font-size:25px;font-weight:600;letter-spacing:-.01em}
+.s-desc{color:var(--ink-2);font-size:14px;max-width:600px;margin:0 0 34px 43px;line-height:1.8}
+
+/* ─────────── 原则 ─────────── */
+.principles{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r-l);overflow:hidden}
+.pcard{background:var(--surface);padding:26px 24px 28px}
+.pcard .pn{
+  font-family:var(--mono);font-size:11px;color:var(--ink-3);letter-spacing:.1em;
+  display:block;margin-bottom:14px;
+}
+.pcard h3{font-size:15.5px;font-weight:600;margin-bottom:9px;letter-spacing:-.01em}
+.pcard p{font-size:13.2px;line-height:1.75;color:var(--ink-2)}
+
+/* ─────────── TOKENS ─────────── */
+.token-block{margin-bottom:44px}
+.token-label{
+  font-size:11px;letter-spacing:.12em;color:var(--ink-3);font-family:var(--mono);
+  margin-bottom:16px;text-transform:uppercase;
+}
+.swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.sw{border-radius:var(--r-m);overflow:hidden;border:1px solid var(--line);background:var(--surface)}
+.sw i{display:block;height:64px}
+.sw div{padding:10px 11px 12px}
+.sw b{display:block;font-size:12px;font-weight:500;margin-bottom:2px}
+.sw span{display:block;font-family:var(--mono);font-size:10.5px;color:var(--ink-3)}
+.sw em{display:block;font-size:11px;color:var(--ink-2);font-style:normal;margin-top:6px;line-height:1.5}
+
+.type-row{display:flex;align-items:baseline;gap:20px;padding:16px 0;border-bottom:1px solid var(--line)}
+.type-row:last-child{border-bottom:0}
+.type-row .tk{width:120px;flex:none;font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+.type-row .td{font-size:11.5px;color:var(--ink-3);margin-left:auto;text-align:right;flex:none}
+
+.scale-boxes{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.scale-boxes div{
+  background:var(--indigo-ghost);border:1px solid #D9E2EF;border-radius:var(--r-s);
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:10px;color:var(--indigo);flex:none;
+}
+
+/* ─────────── 原型 ─────────── */
+.screens{display:grid;grid-template-columns:1fr 1fr;gap:56px 44px;padding-top:6px}
+.phone-wrap{margin:0}
+.cap{display:flex;align-items:center;gap:10px;margin-bottom:16px;padding-left:4px;min-height:24px}
+.cap .cn{font-family:var(--mono);font-size:11px;color:var(--cinnabar);letter-spacing:.08em}
+.cap .ct{font-size:13.5px;font-weight:600}
+.cap .cs{font-size:11.5px;color:var(--ink-3);margin-left:2px}
+.cap button{
+  margin-left:auto;font-size:11px;color:var(--ink-2);border:1px solid var(--line-2);
+  border-radius:99px;padding:4px 12px;background:var(--surface);transition:.15s;
+}
+.cap button:hover{background:var(--paper-2);color:var(--ink)}
+
+.device{
+  width:393px;height:832px;padding:10px;border-radius:52px;
+  background:linear-gradient(160deg,#33291f,#1a150f 60%);
+  box-shadow:var(--sh-3),inset 0 0 0 1px rgba(255,255,255,.09);
+  position:relative;
+}
+.screen{
+  width:375px;height:812px;border-radius:43px;overflow:hidden;
+  background:var(--paper);display:flex;flex-direction:column;position:relative;
+}
+.sbar{
+  height:46px;flex:none;display:flex;align-items:center;justify-content:space-between;
+  padding:0 26px 0 30px;font-size:12.5px;font-weight:600;letter-spacing:.02em;
+  color:var(--ink);
+}
+.sbar .sb-r{display:flex;align-items:center;gap:5px}
+.homebar{position:absolute;left:50%;bottom:7px;transform:translateX(-50%);width:132px;height:5px;border-radius:99px;background:rgba(25,21,18,.28);pointer-events:none;z-index:20}
+
+/* 通用屏头 */
+.hdr{
+  flex:none;display:flex;align-items:flex-end;gap:12px;
+  padding:4px 18px 14px;background:var(--paper);
+}
+.hdr-t{font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.2}
+.hdr-s{font-size:11.5px;color:var(--ink-3);margin-top:4px;letter-spacing:.01em}
+.hdr--back{align-items:center;padding-top:6px}
+.hdr--back .hdr-t{font-size:16px;font-weight:600;letter-spacing:0}
+.back{
+  width:40px;height:40px;margin-left:-9px;display:flex;align-items:center;justify-content:center;
+  color:var(--ink);border-radius:50%;
+}
+.back:active{background:var(--paper-2)}
+.txt-btn{font-size:12.5px;color:var(--indigo);margin-left:auto;padding:8px 0 8px 12px}
+.ghost-icon{
+  margin-left:auto;width:44px;height:44px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;position:relative;color:var(--ink-2);
+  margin-bottom:2px;
+}
+.ghost-icon:active{background:var(--paper-2)}
+.badge{
+  position:absolute;top:5px;right:4px;min-width:16px;height:16px;border-radius:99px;
+  background:var(--cinnabar);color:#fff;font-size:10px;font-weight:600;font-style:normal;
+  display:flex;align-items:center;justify-content:center;padding:0 4px;
+  border:2px solid var(--paper);
+}
+
+.scr-body{flex:1;overflow-y:auto;overflow-x:hidden;padding:0 16px;scrollbar-width:none}
+.scr-body::-webkit-scrollbar{display:none}
+
+/* 汇总卡 */
+.sum{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r-xl);
+  padding:16px 18px 18px;box-shadow:var(--sh-1);margin-bottom:14px;
+}
+.seg{display:inline-flex;background:var(--paper-2);border-radius:99px;padding:3px;margin-bottom:16px}
+.seg button{
+  font-size:11.5px;color:var(--ink-2);padding:4px 13px;border-radius:99px;
+  transition:.18s;font-weight:500;
+}
+.seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(50,38,20,.1)}
+.sum-amt{
+  font-family:var(--mono);font-size:33px;font-weight:600;letter-spacing:-.03em;
+  line-height:1.05;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:3px;
+}
+.sum-amt .cur{font-size:17px;font-weight:500;color:var(--ink-2);letter-spacing:0}
+.sum-amt .dec{font-size:19px;color:var(--ink-2);font-weight:500}
+.sum-meta{display:flex;gap:26px;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+.sum-meta div{display:flex;flex-direction:column;gap:2px}
+.sum-meta b{font-family:var(--mono);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.sum-meta span{font-size:10.5px;color:var(--ink-3);letter-spacing:.02em}
+.sum-meta .hl b{color:var(--jade)}
+
+/* 搜索 */
+.search{
+  display:flex;align-items:center;gap:9px;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--r-m);padding:0 12px;height:42px;margin-bottom:14px;color:var(--ink-3);
+  font-size:13px;
+}
+.search svg{flex:none;opacity:.6}
+.search input::placeholder{color:var(--ink-3)}
+
+/* 订单卡 */
+.olist{display:flex;flex-direction:column;gap:8px;padding-bottom:16px}
+.ocard{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r-m);
+  padding:13px 15px;display:flex;align-items:center;gap:14px;
+  transition:transform .12s ease,box-shadow .15s ease;
+}
+.ocard:active{transform:scale(.988);box-shadow:var(--sh-2)}
+.oc-l{flex:1;min-width:0}
+.oc-name{font-size:15px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oc-sub{font-size:12px;color:var(--ink-2);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oc-sub em{font-family:var(--mono);font-style:normal;color:var(--ink-3);margin-left:2px}
+.oc-r{text-align:right;flex:none}
+.oc-amt{font-family:var(--mono);font-size:15.5px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.oc-time{font-size:11px;color:var(--ink-3);font-family:var(--mono);margin-top:3px}
+
+/* 底部动作条 */
+.actbar{
+  flex:none;padding:12px 16px 30px;background:linear-gradient(to top,var(--paper) 72%,rgba(245,241,233,0));
+  border-top:1px solid var(--line);
+}
+.btn-primary{
+  width:100%;height:52px;border-radius:var(--r-l);background:var(--indigo);color:#fff;
+  font-size:15.5px;font-weight:600;letter-spacing:.01em;
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  box-shadow:0 3px 12px rgba(30,58,95,.24);transition:.15s;
+}
+.btn-primary:active{background:var(--indigo-2);transform:translateY(1px)}
+
+/* 空态 */
+.empty{padding:60px 24px;text-align:center}
+.empty h4{font-size:15px;font-weight:600;margin-bottom:6px}
+.empty p{font-size:12.5px;color:var(--ink-2);margin-bottom:20px;line-height:1.7}
+.empty button{
+  border:1px solid var(--line-2);background:var(--surface);border-radius:99px;
+  padding:10px 20px;font-size:13px;color:var(--indigo);font-weight:500;
+}
+
+/* ── 录入页 ── */
+.datebar{
+  flex:none;display:flex;align-items:center;gap:8px;padding:0 16px 12px;
+}
+.dl{font-size:11px;color:var(--ink-3);flex:none;letter-spacing:.02em}
+.chips{display:flex;gap:6px;flex:1}
+.chip{
+  font-size:12px;color:var(--ink-2);padding:6px 11px;border-radius:99px;
+  border:1px solid var(--line-2);background:transparent;display:flex;align-items:baseline;gap:4px;
+  transition:.15s;white-space:nowrap;
+}
+.chip em{font-family:var(--mono);font-size:10px;font-style:normal;opacity:.65}
+.chip.on{background:var(--indigo);border-color:var(--indigo);color:#fff}
+.chip.on em{opacity:.7}
+.cal{width:34px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--ink-2);flex:none}
+
+.rows{display:flex;flex-direction:column;gap:10px;padding-bottom:8px}
+.orow{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r-m);
+  padding:10px 13px 11px;position:relative;transition:border-color .15s,box-shadow .15s;
+}
+.orow:focus-within{border-color:var(--indigo);box-shadow:0 0 0 3px rgba(30,58,95,.07)}
+.or-t{display:flex;align-items:center;gap:8px}
+.or-n{
+  font-family:var(--mono);font-size:10px;color:#8C8375;
+  width:16px;height:16px;flex:none;border-radius:4px;background:#EAE2D1;
+  display:flex;align-items:center;justify-content:center;
+}
+.or-name{
+  font-size:14.5px;font-weight:600;letter-spacing:-.01em;width:auto;flex:0 1 auto;
+  max-width:96px;
+}
+.or-name.inh{color:var(--ink-3);font-weight:500}
+.itag{
+  font-size:9.5px;color:var(--ink-3);border:1px solid var(--line);border-radius:4px;
+  padding:1px 5px;flex:none;white-space:nowrap;letter-spacing:.02em;
+}
+.or-profit{
+  margin-left:auto;font-family:var(--mono);font-size:12.5px;font-weight:600;
+  font-variant-numeric:tabular-nums;color:var(--jade);letter-spacing:-.01em;flex:none;
+}
+.or-profit.neg{color:var(--cinnabar)}
+.or-more{width:24px;height:24px;flex:none;color:var(--ink-3);font-size:15px;line-height:1;display:flex;align-items:center;justify-content:center}
+.or-p{padding:1px 0 0 24px;margin-top:-2px}
+.or-prod{font-size:12.5px;color:var(--ink-2)}
+.or-p input::placeholder{color:var(--ink-3)}
+.or-fs{display:grid;grid-template-columns:1fr 1fr .78fr 1fr;gap:6px;margin-top:8px}
+.fld{
+  display:flex;align-items:center;gap:5px;background:#F6F1E5;
+  border:1px solid #EBE3D2;border-radius:var(--r-s);padding:6px 7px;min-width:0;
+  transition:.14s;
+}
+.fld:focus-within{background:#fff;border-color:var(--indigo);box-shadow:0 0 0 2px rgba(30,58,95,.07)}
+.fld span{font-size:10px;color:#948B7C;flex:none;letter-spacing:.02em}
+.fld input{
+  font-family:var(--mono);font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;
+  letter-spacing:-.02em;text-align:left;
+}
+.fld-sell{color:var(--indigo);font-weight:600!important}
+.fld input:placeholder-shown{color:var(--ink-3)}
+
+.addrow{
+  width:100%;height:46px;border:1px dashed var(--line-2);border-radius:var(--r-m);
+  color:var(--ink-2);font-size:13px;margin:2px 0 18px;background:transparent;
+  display:flex;align-items:center;justify-content:center;gap:6px;transition:.15s;
+}
+.addrow:active{background:var(--paper-2);border-color:var(--ink-3)}
+
+.dock{
+  flex:none;display:flex;align-items:center;gap:14px;
+  padding:11px 16px 28px;background:var(--surface);border-top:1px solid var(--line);
+  box-shadow:0 -6px 20px rgba(50,38,20,.05);
+}
+.dock-l{flex:1;min-width:0}
+.dock-a{font-size:11.5px;color:var(--ink-2);display:flex;align-items:baseline;gap:5px;font-variant-numeric:tabular-nums}
+.dock-a b{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--ink);letter-spacing:-.01em}
+.dock-amt{font-family:var(--mono);font-size:14px;font-weight:600;color:var(--ink);letter-spacing:-.02em;margin-left:1px}
+.dock-b{font-size:10.5px;color:var(--ink-3);margin-top:3px;display:flex;align-items:baseline;gap:4px}
+.dock-b span{font-family:var(--mono);font-size:11.5px;font-weight:600;color:var(--jade);letter-spacing:-.01em}
+.btn-submit{
+  flex:none;height:44px;padding:0 26px;border-radius:var(--r-m);
+  background:var(--cinnabar);color:#fff;font-size:14.5px;font-weight:600;letter-spacing:.04em;
+  box-shadow:0 3px 12px rgba(168,58,44,.28);transition:.15s;
+}
+.btn-submit:active{background:var(--cinnabar-2);transform:translateY(1px)}
+
+/* ── 草稿箱 ── */
+.note{
+  font-size:11.5px;color:var(--ink-2);background:rgba(168,58,44,.055);
+  border-radius:var(--r-s);padding:9px 12px;margin:2px 0 14px;line-height:1.6;
+}
+.dcard{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r-m);
+  padding:14px;margin-bottom:10px;
+}
+.dc-top{display:flex;align-items:baseline;gap:10px}
+.dc-top b{font-size:13.5px;font-weight:600}
+.dc-amt{margin-left:auto;font-family:var(--mono);font-size:14px;font-weight:600;letter-spacing:-.02em}
+.dc-sub{font-size:12px;color:var(--ink-2);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc-act{display:flex;align-items:center;gap:14px;margin-top:12px;padding-top:11px;border-top:1px dashed var(--line)}
+.btn-mini{
+  font-size:12px;color:#fff;background:var(--indigo);border-radius:var(--r-s);
+  padding:6px 14px;font-weight:500;
+}
+.txt-danger{font-size:12px;color:var(--cinnabar);margin-left:auto}
+
+/* ── 详情 ── */
+.d-amt{
+  font-family:var(--mono);font-size:38px;font-weight:600;letter-spacing:-.035em;
+  text-align:center;padding:26px 0 6px;font-variant-numeric:tabular-nums;
+}
+.d-amt em{display:block;font-style:normal;font-family:var(--sans);font-size:11.5px;
+  color:var(--jade);font-weight:500;letter-spacing:.01em;margin-top:8px}
+.d-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-m);padding:4px 15px;margin:22px 0}
+.d-row{display:flex;align-items:center;padding:13px 0;border-bottom:1px solid var(--line)}
+.d-row:last-child{border-bottom:0}
+.d-row span{font-size:12.5px;color:var(--ink-2);flex:none}
+.d-row b{margin-left:auto;font-size:13.5px;font-weight:500;font-variant-numeric:tabular-nums}
+.d-row b.mono{font-family:var(--mono);letter-spacing:-.01em}
+.dock--detail{gap:10px}
+.btn-ghost-danger{
+  flex:none;height:44px;padding:0 20px;border-radius:var(--r-m);border:1px solid var(--line-2);
+  color:var(--cinnabar);font-size:14px;font-weight:500;background:var(--surface);
+}
+.dock--detail .btn-primary{height:44px;flex:1;font-size:14.5px;box-shadow:none;background:var(--indigo)}
+
+/* ─────────── 卡片解剖 ─────────── */
+.anat{display:grid;grid-template-columns:400px 1fr;gap:52px;align-items:start}
+.anat-stage{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-l);padding:34px 22px}
+.anat-card{position:relative;transform:scale(1.03);transform-origin:center}
+.mark{
+  position:absolute;width:18px;height:18px;border-radius:50%;background:var(--cinnabar);color:#fff;
+  font-family:var(--mono);font-size:10px;font-weight:600;
+  display:flex;align-items:center;justify-content:center;z-index:3;
+  box-shadow:0 0 0 3px var(--surface);
+}
+.anat-list{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:20px}
+.anat-list li{display:flex;gap:14px}
+.anat-list .an{
+  flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--line-2);
+  font-family:var(--mono);font-size:10px;color:var(--ink-2);
+  display:flex;align-items:center;justify-content:center;margin-top:1px;
+}
+.anat-list h4{font-size:13.5px;font-weight:600;margin-bottom:4px}
+.anat-list p{font-size:12.5px;line-height:1.7;color:var(--ink-2)}
+
+/* ─────────── 表格 ─────────── */
+table.spec{width:100%;border-collapse:collapse;font-size:13px}
+table.spec th{
+  text-align:left;font-weight:500;font-size:11px;letter-spacing:.1em;color:var(--ink-3);
+  font-family:var(--mono);padding:0 14px 10px 0;border-bottom:1px solid var(--line-2);
+  text-transform:uppercase;
+}
+table.spec td{padding:13px 14px 13px 0;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.65}
+table.spec td:first-child{font-weight:500;white-space:nowrap;width:132px}
+table.spec td.k{font-family:var(--mono);font-size:11.5px;color:var(--cinnabar);width:100px}
+table.spec td:last-child{color:var(--ink-2);padding-right:0}
+
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:2px 40px}
+.checks div{
+  display:flex;gap:10px;padding:9px 0;font-size:13px;color:var(--ink-2);
+  border-bottom:1px solid var(--line);align-items:flex-start;
+}
+.checks div::before{content:"—";color:var(--jade);flex:none;font-family:var(--mono)}
+
+footer{
+  margin-top:96px;padding-top:32px;border-top:1px solid var(--line);
+  display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-3);
+  font-family:var(--mono);letter-spacing:.04em;flex-wrap:wrap;gap:10px;
+}
+
+@media (max-width:1000px){
+  .wrap{padding:0 20px 80px}
+  .screens{grid-template-columns:1fr;justify-items:center;gap:56px}
+  .anat{grid-template-columns:1fr;gap:32px}
+  .hero h1{font-size:34px}
+  .principles,.swatches,.checks{grid-template-columns:1fr}
+  .s-desc{margin-left:0}
+  .device{transform:scale(.92);transform-origin:top center;margin-bottom:-60px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ══════════ HERO ══════════ -->
+  <header class="hero">
+    <div class="kicker">HJQ Notebook · 订单模块 · 移动端 UI 方案 v1.0</div>
+    <h1>把纸单上的字，<br>原样搬到<em>屏幕上</em></h1>
+    <p class="lede">
+      这不是一套「移动版桌面后台」。它的用户晚上九点半坐在沙发上，手上有一张写满字的纸，目标是二十分钟内把二十笔账搬进系统。
+      所以整个界面只服务一件事：<strong>让手指始终留在流水线上</strong>。
+    </p>
+    <div class="hero-meta">
+      <div><span>SCENARIO</span><b>夜间誊抄 · 单手 · 易被打断</b></div>
+      <div><span>PALETTE</span><b>暖纸 / 靛蓝 / 朱砂</b></div>
+      <div><span>DENSITY</span><b>一屏 4 卡 · 卡高 94px</b></div>
+    </div>
+  </header>
+
+  <!-- ══════════ 01 原则 ══════════ -->
+  <section id="s1">
+    <div class="s-head"><div class="s-idx">01</div><h2>四条不可让的设计原则</h2></div>
+    <p class="s-desc">每一条都直接对应 PRD 里的一个数字指标，而不是审美偏好。</p>
+
+    <div class="principles">
+      <div class="pcard">
+        <span class="pn">P 01</span>
+        <h3>卡片即订单，永不展开</h3>
+        <p>六个字段全露在卡面上，不抽屉、不弹层、不切 Tab。任何「点开才能填」的设计，在 20 条的批量下都会变成灾难。卡高死守 94px，一屏至少四条。</p>
+      </div>
+      <div class="pcard">
+        <span class="pn">P 02</span>
+        <h3>浅灰 = 系统猜的</h3>
+        <p>继承来的姓名、带出来的上次价格，一律用浅灰显示并标注来源。用户一动手就变深色——视觉上就能分清「我填的」和「它猜的」，避免继承错误被掩盖。</p>
+      </div>
+      <div class="pcard">
+        <span class="pn">P 03</span>
+        <h3>价格分主次，数字必等宽</h3>
+        <p>售价用靛蓝加粗，进价退为墨灰。所有金额、数量走 tabular-nums 等宽对齐。核对「有没有抄错一位数」靠的是竖向对齐，不是读文字。</p>
+      </div>
+      <div class="pcard">
+        <span class="pn">P 04</span>
+        <h3>提交是盖章，不是保存</h3>
+        <p>朱砂实底，全屏唯一的暖色。永不禁用——点不下去的按钮在手机上等于「我为什么点不了」。提交成功只给一行轻提示，不弹窗打断下一批。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════ 02 令牌 ══════════ -->
+  <section id="s2">
+    <div class="s-head"><div class="s-idx">02</div><h2>设计令牌</h2></div>
+    <p class="s-desc">与桌面端同源的靛蓝作骨架，把底色从中性灰换成暖纸白——夜间盯半小时不刺眼，也更接近"账本"的心理模型。</p>
+
+    <div class="token-block">
+      <div class="token-label">Color · 纸与墨</div>
+      <div class="swatches">
+        <div class="sw"><i style="background:#F5F1E9"></i><div><b>Paper</b><span>#F5F1E9</span><em>页面底色</em></div></div>
+        <div class="sw"><i style="background:#FFFDF8;border-bottom:1px solid #E6DFD2"></i><div><b>Surface</b><span>#FFFDF8</span><em>卡片、吸底栏</em></div></div>
+        <div class="sw"><i style="background:#191512"></i><div><b>Ink</b><span>#191512</span><em>主文字 15.5:1</em></div></div>
+        <div class="sw"><i style="background:#6B6355"></i><div><b>Ink 2</b><span>#6B6355</span><em>次要文字 5.9:1</em></div></div>
+      </div>
+    </div>
+
+    <div class="token-block">
+      <div class="token-label">Color · 语义</div>
+      <div class="swatches">
+        <div class="sw"><i style="background:#1E3A5F"></i><div><b>Indigo</b><span>#1E3A5F</span><em>导航 / 主按钮 / 售价</em></div></div>
+        <div class="sw"><i style="background:#A83A2C"></i><div><b>Cinnabar</b><span>#A83A2C</span><em>提交 / 删除 / 负毛利</em></div></div>
+        <div class="sw"><i style="background:#2F6B4F"></i><div><b>Jade</b><span>#2F6B4F</span><em>正毛利 / 成功</em></div></div>
+        <div class="sw"><i style="background:#A09789"></i><div><b>Ink 3</b><span>#A09789</span><em>继承值 / 占位 3.2:1</em></div></div>
+      </div>
+    </div>
+
+    <div class="token-block">
+      <div class="token-label">Typography · 系统字体，零网络依赖</div>
+      <div class="type-row"><span class="tk">页面标题</span><span style="font-size:24px;font-weight:600;letter-spacing:-.02em">录入订单</span><span class="td">24 / 600 / -2%</span></div>
+      <div class="type-row"><span class="tk">卡片姓名</span><span style="font-size:14.5px;font-weight:600">张三</span><span class="td">14.5 / 600</span></div>
+      <div class="type-row"><span class="tk">卡片产品</span><span style="font-size:12.5px;color:#6B6355">苹果 × 2</span><span class="td">12.5 / 400</span></div>
+      <div class="type-row"><span class="tk">字段值</span><span class="num" style="font-family:var(--mono);font-size:13px;font-weight:500">12.50</span><span class="td">13 / Mono / tabular</span></div>
+      <div class="type-row"><span class="tk">微标签</span><span style="font-size:11px;color:#6B6355">进价 · 同上一行</span><span class="td">11 / 400</span></div>
+    </div>
+
+    <div class="token-block">
+      <div class="token-label">Scale · 间距 4 基数 / 圆角三档</div>
+      <div class="scale-boxes">
+        <div style="width:4px;height:4px"></div>
+        <div style="width:8px;height:8px"></div>
+        <div style="width:12px;height:12px"></div>
+        <div style="width:16px;height:16px"></div>
+        <div style="width:24px;height:24px"></div>
+        <div style="width:32px;height:32px"></div>
+        <div style="width:48px;height:48px">48</div>
+        <div style="width:96px;height:34px;border-radius:6px">6 小</div>
+        <div style="width:96px;height:34px;border-radius:10px">10 中</div>
+        <div style="width:96px;height:34px;border-radius:20px">20 大</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════ 03 原型 ══════════ -->
+  <section id="s3">
+    <div class="s-head"><div class="s-idx">03</div><h2>四屏高保真</h2></div>
+    <p class="s-desc">录入页可直接操作：改价格和数量，吸底合计实时重算；点「再加一条」会新增卡片并自动继承上一行姓名。</p>
+
+    <div class="screens">
+
+      <!-- ① 首页 -->
+      <figure class="phone-wrap">
+        <div class="cap">
+          <span class="cn">01</span><span class="ct">首页 · 我的订单</span>
+          <button onclick="toggleEmpty(this)">切空态</button>
+        </div>
+        <div class="device"><div class="screen">
+          <div class="sbar"><span>21:38</span><span class="sb-r">
+            <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+            <svg width="16" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1 3.6a10 10 0 0114 0"/><path d="M3.6 6.3a6.4 6.4 0 018.8 0"/><path d="M6.2 9a2.8 2.8 0 013.6 0"/></svg>
+            <svg width="24" height="11" viewBox="0 0 24 11" fill="none"><rect x=".6" y=".6" width="20" height="9.8" rx="2.6" stroke="currentColor" stroke-opacity=".4" stroke-width="1.2"/><rect x="2.2" y="2.2" width="14" height="6.6" rx="1.4" fill="currentColor"/><path d="M22.4 4v3" stroke="currentColor" stroke-opacity=".4" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </span></div>
+
+          <div class="hdr">
+            <div>
+              <h3 class="hdr-t">我的订单</h3>
+              <div class="hdr-s">12 月 1 日 · 周二</div>
+            </div>
+            <button class="ghost-icon" aria-label="草稿箱">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l4 4v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z"/><path d="M9 4v6h8V4"/><path d="M8 14h8"/><path d="M8 17.5h5"/></svg>
+              <i class="badge">2</i>
+            </button>
+          </div>
+
+          <div class="scr-body">
+            <div class="sum">
+              <div class="seg"><button class="on">今天</button><button>近 7 天</button></div>
+              <div class="sum-amt"><span class="cur">¥</span>1,286<span class="dec">.00</span></div>
+              <div class="sum-meta">
+                <div><b>12</b><span>单</span></div>
+                <div><b>34</b><span>件</span></div>
+                <div class="hl"><b>¥412.00</b><span>毛利</span></div>
+              </div>
+            </div>
+
+            <div class="search">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+              <input placeholder="搜姓名 / 产品，支持拼音首字母" readonly>
+            </div>
+
+            <div class="olist" id="homeList">
+              <article class="ocard">
+                <div class="oc-l"><div class="oc-name">张三</div><div class="oc-sub">苹果 <em>× 2</em></div></div>
+                <div class="oc-r"><div class="oc-amt num">¥25.00</div><div class="oc-time">21:40</div></div>
+              </article>
+              <article class="ocard">
+                <div class="oc-l"><div class="oc-name">张三</div><div class="oc-sub">梨 <em>× 1</em></div></div>
+                <div class="oc-r"><div class="oc-amt num">¥11.00</div><div class="oc-time">21:38</div></div>
+              </article>
+              <article class="ocard">
+                <div class="oc-l"><div class="oc-name">李四</div><div class="oc-sub">香蕉 <em>× 3</em></div></div>
+                <div class="oc-r"><div class="oc-amt num">¥43.50</div><div class="oc-time">20:15</div></div>
+              </article>
+              <article class="ocard">
+                <div class="oc-l"><div class="oc-name">王五</div><div class="oc-sub">苹果5斤装 <em>× 1</em></div></div>
+                <div class="oc-r"><div class="oc-amt num">¥38.00</div><div class="oc-time">19:02</div></div>
+              </article>
+              <article class="ocard">
+                <div class="oc-l"><div class="oc-name">陈姐</div><div class="oc-sub">橘子 <em>× 6</em></div></div>
+                <div class="oc-r"><div class="oc-amt num">¥90.00</div><div class="oc-time">18:44</div></div>
+              </article>
+            </div>
+
+            <div class="empty" id="homeEmpty" hidden>
+              <svg width="76" height="76" viewBox="0 0 76 76" fill="none" style="margin-bottom:20px">
+                <rect x="14" y="9" width="42" height="56" rx="4" stroke="#D5CABA" stroke-width="1.6"/>
+                <path d="M23 24h24M23 34h24M23 44h15" stroke="#E6DFD2" stroke-width="1.8" stroke-linecap="round"/>
+                <circle cx="55" cy="55" r="15" fill="#FFFDF8" stroke="#1E3A5F" stroke-width="1.6"/>
+                <path d="M55 49v12M49 55h12" stroke="#1E3A5F" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+              <h4>还没有订单</h4>
+              <p>点下面这条，录入第一单</p>
+              <button>＋ 点这里录入第一单</button>
+            </div>
+          </div>
+
+          <div class="actbar"><button class="btn-primary">＋ 录入订单</button></div>
+          <div class="homebar"></div>
+        </div></div>
+      </figure>
+
+      <!-- ② 录入页 -->
+      <figure class="phone-wrap">
+        <div class="cap"><span class="cn">02</span><span class="ct">录入页</span><span class="cs">核心 · 可交互</span></div>
+        <div class="device"><div class="screen">
+          <div class="sbar"><span>21:38</span><span class="sb-r">
+            <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+            <svg width="16" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1 3.6a10 10 0 0114 0"/><path d="M3.6 6.3a6.4 6.4 0 018.8 0"/><path d="M6.2 9a2.8 2.8 0 013.6 0"/></svg>
+            <svg width="24" height="11" viewBox="0 0 24 11" fill="none"><rect x=".6" y=".6" width="20" height="9.8" rx="2.6" stroke="currentColor" stroke-opacity=".4" stroke-width="1.2"/><rect x="2.2" y="2.2" width="14" height="6.6" rx="1.4" fill="currentColor"/><path d="M22.4 4v3" stroke="currentColor" stroke-opacity=".4" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </span></div>
+
+          <div class="hdr hdr--back">
+            <button class="back" aria-label="返回"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <h3 class="hdr-t">录入订单</h3>
+            <button class="txt-btn">草稿箱</button>
+          </div>
+
+          <div class="datebar">
+            <span class="dl">日期</span>
+            <div class="chips">
+              <button class="chip on">今天<em>12-01</em></button>
+              <button class="chip">昨天</button>
+              <button class="chip">前天</button>
+            </div>
+            <button class="cal" aria-label="选择日期"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg></button>
+          </div>
+
+          <div class="scr-body">
+            <div class="rows" id="rows"></div>
+            <button class="addrow" id="addrow">＋ 再加一条</button>
+          </div>
+
+          <div class="dock">
+            <div class="dock-l">
+              <div class="dock-a"><b id="dc">3</b> 条 · <b id="qn">6</b> 件 · <span class="dock-amt" id="da">¥79.50</span></div>
+              <div class="dock-b">毛利 <span id="dp">¥27.50</span></div>
+            </div>
+            <button class="btn-submit">提交</button>
+          </div>
+          <div class="homebar"></div>
+        </div></div>
+      </figure>
+
+      <!-- ③ 草稿箱 -->
+      <figure class="phone-wrap">
+        <div class="cap"><span class="cn">03</span><span class="ct">草稿箱</span><span class="cs">本地 · 按编辑时间倒序</span></div>
+        <div class="device"><div class="screen">
+          <div class="sbar"><span>21:38</span><span class="sb-r">
+            <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+            <svg width="16" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1 3.6a10 10 0 0114 0"/><path d="M3.6 6.3a6.4 6.4 0 018.8 0"/><path d="M6.2 9a2.8 2.8 0 013.6 0"/></svg>
+            <svg width="24" height="11" viewBox="0 0 24 11" fill="none"><rect x=".6" y=".6" width="20" height="9.8" rx="2.6" stroke="currentColor" stroke-opacity=".4" stroke-width="1.2"/><rect x="2.2" y="2.2" width="14" height="6.6" rx="1.4" fill="currentColor"/><path d="M22.4 4v3" stroke="currentColor" stroke-opacity=".4" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </span></div>
+
+          <div class="hdr hdr--back">
+            <button class="back" aria-label="返回"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <h3 class="hdr-t">草稿箱</h3>
+          </div>
+
+          <div class="scr-body">
+            <p class="note">草稿只存在这台手机上，换设备看不到。提交成功后会自动清掉。</p>
+
+            <article class="dcard">
+              <div class="dc-top"><b>今天 21:40</b><span class="dc-amt num">¥79.50</span></div>
+              <div class="dc-sub">3 条 · 张三、张三、李四</div>
+              <div class="dc-act"><button class="btn-mini">继续录入</button><button class="txt-danger">删除</button></div>
+            </article>
+
+            <article class="dcard">
+              <div class="dc-top"><b>昨天 22:10</b><span class="dc-amt num">¥25.00</span></div>
+              <div class="dc-sub">1 条 · 王五</div>
+              <div class="dc-act"><button class="btn-mini">继续录入</button><button class="txt-danger">删除</button></div>
+            </article>
+          </div>
+          <div class="homebar"></div>
+        </div></div>
+      </figure>
+
+      <!-- ④ 详情 -->
+      <figure class="phone-wrap">
+        <div class="cap"><span class="cn">04</span><span class="ct">订单详情</span><span class="cs">只读 · 编辑留在桌面端</span></div>
+        <div class="device"><div class="screen">
+          <div class="sbar"><span>21:38</span><span class="sb-r">
+            <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+            <svg width="16" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1 3.6a10 10 0 0114 0"/><path d="M3.6 6.3a6.4 6.4 0 018.8 0"/><path d="M6.2 9a2.8 2.8 0 013.6 0"/></svg>
+            <svg width="24" height="11" viewBox="0 0 24 11" fill="none"><rect x=".6" y=".6" width="20" height="9.8" rx="2.6" stroke="currentColor" stroke-opacity=".4" stroke-width="1.2"/><rect x="2.2" y="2.2" width="14" height="6.6" rx="1.4" fill="currentColor"/><path d="M22.4 4v3" stroke="currentColor" stroke-opacity=".4" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </span></div>
+
+          <div class="hdr hdr--back">
+            <button class="back" aria-label="返回"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <h3 class="hdr-t">订单详情</h3>
+          </div>
+
+          <div class="scr-body">
+            <div class="d-amt num">¥25.00<em>本单毛利 +¥9.00</em></div>
+            <div class="d-card">
+              <div class="d-row"><span>姓名</span><b>张三</b></div>
+              <div class="d-row"><span>产品</span><b>苹果</b></div>
+              <div class="d-row"><span>进价 / 售价</span><b class="mono">8.00 / 12.50</b></div>
+              <div class="d-row"><span>数量</span><b>2 件</b></div>
+              <div class="d-row"><span>其他费用</span><b class="mono">0.00</b></div>
+              <div class="d-row"><span>日期</span><b>12 月 1 日 · 今天</b></div>
+              <div class="d-row"><span>录入时间</span><b class="mono">21:40</b></div>
+            </div>
+          </div>
+
+          <div class="dock dock--detail">
+            <button class="btn-ghost-danger">删除</button>
+            <button class="btn-primary">复制为新记录</button>
+          </div>
+          <div class="homebar"></div>
+        </div></div>
+      </figure>
+
+    </div>
+  </section>
+
+  <!-- ══════════ 04 卡片解剖 ══════════ -->
+  <section id="s4">
+    <div class="s-head"><div class="s-idx">04</div><h2>录入卡片：94px 里的信息层级</h2></div>
+    <p class="s-desc">整张卡只做三件事——告诉你是第几条、谁买的什么、四个数字填对了没有。毛利放在右上角，是因为它是「价格抄错」最快的报警器。</p>
+
+    <div class="anat">
+      <div class="anat-stage">
+        <div class="anat-card">
+          <article class="orow" style="padding:13px 15px 14px">
+            <div class="or-t">
+              <span class="or-n">2</span>
+              <span class="or-name inh">张三</span>
+              <span class="itag">同上一行</span>
+              <span class="or-profit">+¥5.00</span>
+              <span class="or-more">⋯</span>
+            </div>
+            <div class="or-p"><span class="or-prod">梨</span></div>
+            <div class="or-fs">
+              <span class="fld"><span>进价</span><input value="6.00" readonly tabindex="-1"></span>
+              <span class="fld"><span>售价</span><input class="fld-sell" value="11.00" readonly tabindex="-1"></span>
+              <span class="fld"><span>数量</span><input value="1" readonly tabindex="-1"></span>
+              <span class="fld"><span>其他</span><input value="0" readonly tabindex="-1"></span>
+            </div>
+          </article>
+          <span class="mark" style="top:-8px;left:-8px">1</span>
+          <span class="mark" style="top:-8px;left:46px">2</span>
+          <span class="mark" style="top:-8px;right:58px">3</span>
+          <span class="mark" style="top:-8px;right:-8px">4</span>
+          <span class="mark" style="top:26px;left:-8px">5</span>
+          <span class="mark" style="bottom:-8px;left:132px">6</span>
+        </div>
+      </div>
+
+      <ul class="anat-list">
+        <li><span class="an">1</span><div><h4>行号徽标 · 与纸单对账</h4><p>16×16 的浅底小方块，和纸上写的 1、2、3 一一对应。抄完一条划一条，不会漏。</p></div></li>
+        <li><span class="an">2</span><div><h4>继承姓名 · 浅灰 + 来源标签</h4><p>沿用上一行时，姓名降为墨灰 3，右侧挂一枚 9.5px 的「同上一行」描边标签。用户一打字立即变深色——这两个状态必须一眼可分，否则"以为在给李四录，其实继承了张三"。</p></div></li>
+        <li><span class="an">3</span><div><h4>行毛利 · 右上角</h4><p><code>（售价−进价）×数量 − 其他费</code>。负数自动转朱砂。核对四个数字远不如核对一个结果快。</p></div></li>
+        <li><span class="an">4</span><div><h4>⋯ 菜单 · 只放两项</h4><p>复制本行、删除本行。仅剩一条时删除置灰。左滑删除作为等价快捷方式。</p></div></li>
+        <li><span class="an">5</span><div><h4>产品名 · 独占一行</h4><p>产品名通常比姓名长（「苹果5斤装」），独占一行可完整显示。超长时单行截断，不撑破卡片。</p></div></li>
+        <li><span class="an">6</span><div><h4>四格字段 · 像纸单格子</h4><p>1fr / 1fr / .78fr / 1fr，数量列更窄（只会是整数）。售价靛蓝加粗作视觉锚点，进价退为墨灰。默认无边框，聚焦才浮出白底 + 靛蓝描边，避免 8 个框线把画面切碎。</p></div></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ══════════ 05 交互规则 ══════════ -->
+  <section id="s5">
+    <div class="s-head"><div class="s-idx">05</div><h2>关键交互规则</h2></div>
+    <p class="s-desc">这几条决定了「一条 10 秒」能不能成立，实现时不要打折扣。</p>
+
+    <table class="spec">
+      <thead><tr><th>场景</th><th>规则</th><th>理由</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>键盘动作键</td>
+          <td>回车 / 键盘右下角一律是「下一项」，不是「完成」</td>
+          <td>六个字段填完直接落到下一行。整条流水线不用抬手点框。</td>
+        </tr>
+        <tr>
+          <td>焦点起点</td>
+          <td>姓名是继承值 → 焦点从<strong>产品</strong>开始；非继承 → 从姓名开始</td>
+          <td>省掉一次必然的跳转。</td>
+        </tr>
+        <tr>
+          <td>选完产品</td>
+          <td>自动带出上次价格，焦点落在<strong>进价</strong></td>
+          <td>价格是抄错概率最高的字段，第一落点就该在它上面。</td>
+        </tr>
+        <tr>
+          <td>带出值</td>
+          <td>灰字 + 右侧微标签「上次 11-28」，用户一改标签消失</td>
+          <td>价格波动大时，"上次价"会误导，必须标明来源与日期。</td>
+        </tr>
+        <tr>
+          <td>数量为负</td>
+          <td>允许提交，毛利立刻转朱砂，不阻断</td>
+          <td>清货、赠品是真实场景。阻断只会让人去改数字骗过校验。</td>
+        </tr>
+        <tr>
+          <td>提交缺字段</td>
+          <td>按钮永不禁用；点击后滚到第一个错误卡、卡片抖动一次、附具体文案</td>
+          <td>"第 2 条还没填产品名" 比一个灰掉的按钮有用一百倍。</td>
+        </tr>
+        <tr>
+          <td>提交成功</td>
+          <td>底部轻提示「已录入张三 2 条」，1 秒后回首页，新记录高亮 2 秒</td>
+          <td>不弹模态框。用户还要继续录下一批。</td>
+        </tr>
+        <tr>
+          <td>中断恢复</td>
+          <td>回到页面顶部浮出一条提示「已恢复 21:40 的草稿」，右侧可「放弃」</td>
+          <td>不做成阻断式弹窗——多数情况用户只想接着填。</td>
+        </tr>
+        <tr>
+          <td>名称疑似重复</td>
+          <td>失焦时在卡片下方展开一行提示 + 「替换为『李丽』」按钮，不遮内容</td>
+          <td>只提醒不阻断；同一名称当天连点 3 次忽略后不再提示。</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ══════════ 06 走查 ══════════ -->
+  <section id="s6">
+    <div class="s-head"><div class="s-idx">06</div><h2>交付前走查</h2></div>
+    <p class="s-desc">这些项在 375×667 的最小机型上逐条过一遍，再上真机。</p>
+
+    <div class="checks">
+      <div>375×667 下同屏可见 ≥ 4 张卡片，横向零滚动</div>
+      <div>所有可点区域 ≥ 44×44（含 ⋯ 与日期 chip）</div>
+      <div>数字全等宽，金额右对齐，纵向能对齐读</div>
+      <div>正文对比度 ≥ 4.5:1，占位文字 ≥ 3:1</div>
+      <div>键盘弹出时吸底栏与输入框均不被遮挡</div>
+      <div>单手可达：主操作全部位于屏幕下 2/3</div>
+      <div>继承姓名与手填姓名在灰度/屏摄下仍可区分</div>
+      <div>负毛利、超长名称、空数组三种极端都有兜底</div>
+      <div>系统字号放大 130% 时卡片不重叠</div>
+      <div>深色模式（若做）不得反转朱砂语义</div>
+    </div>
+  </section>
+
+  <footer>
+    <span>UI DESIGN SPEC · v1.0</span>
+    <span>2026-12-01</span>
+    <span>Source: docs/prd-mobile-order-entry.md</span>
+  </footer>
+</div>
+
+<script>
+/* ── 录入页数据 ── */
+const SEED = [
+  {name:'张三', prod:'苹果', buy:'8.00',  sell:'12.50', num:'2', other:'0',    inh:false},
+  {name:'张三', prod:'梨',   buy:'6.00',  sell:'11.00', num:'1', other:'0',    inh:true },
+  {name:'李四', prod:'香蕉', buy:'9.00',  sell:'14.00', num:'3', other:'1.50', inh:false}
+];
+
+const rowsEl = document.getElementById('rows');
+let ROWS = SEED.map(d => ({...d}));
+
+function rowHTML(i, d){
+  return `
+  <article class="orow" data-i="${i}">
+    <div class="or-t">
+      <span class="or-n">${i}</span>
+      <input class="or-name${d.inh?' inh':''}" value="${d.name}" placeholder="姓名" aria-label="姓名">
+      ${d.inh ? '<span class="itag">同上一行</span>' : ''}
+      <span class="or-profit" data-p>+¥0.00</span>
+      <button class="or-more" aria-label="更多操作">⋯</button>
+    </div>
+    <div class="or-p"><input class="or-prod" value="${d.prod}" placeholder="产品名" aria-label="产品名"></div>
+    <div class="or-fs">
+      <label class="fld"><span>进价</span><input class="num mono" data-k="buy" inputmode="decimal" value="${d.buy}" aria-label="进价"></label>
+      <label class="fld"><span>售价</span><input class="num mono fld-sell" data-k="sell" inputmode="decimal" value="${d.sell}" aria-label="售价"></label>
+      <label class="fld"><span>数量</span><input class="num mono" data-k="num" inputmode="numeric" value="${d.num}" aria-label="数量"></label>
+      <label class="fld"><span>其他</span><input class="num mono" data-k="other" inputmode="decimal" value="${d.other}" aria-label="其他费用"></label>
+    </div>
+  </article>`;
+}
+
+function render(){
+  rowsEl.innerHTML = ROWS.map((d,i)=>rowHTML(i+1,d)).join('');
+  recalc();
+}
+
+const nf = n => n.toLocaleString('zh-CN',{minimumFractionDigits:2, maximumFractionDigits:2});
+
+function recalc(){
+  let qty = 0, amount = 0, profit = 0;
+  rowsEl.querySelectorAll('.orow').forEach((row, idx) => {
+    const g = k => parseFloat(row.querySelector(`[data-k="${k}"]`).value) || 0;
+    const buy = g('buy'), sell = g('sell'), num = g('num'), other = g('other');
+    const p = (sell - buy) * num - other;
+    qty += num; amount += sell * num + other; profit += p;
+
+    const el = row.querySelector('[data-p]');
+    const sign = p < 0 ? '−' : '+';
+    el.textContent = sign + '¥' + nf(Math.abs(p));
+    el.classList.toggle('neg', p < 0);
+  });
+
+  document.getElementById('dc').textContent = ROWS.length;
+  document.getElementById('qn').textContent = +qty.toFixed(4);
+  document.getElementById('da').textContent = '¥' + nf(amount);
+  const dp = document.getElementById('dp');
+  dp.textContent = (profit < 0 ? '−' : '') + '¥' + nf(Math.abs(profit));
+  dp.style.color = profit < 0 ? 'var(--cinnabar)' : 'var(--jade)';
+}
+
+rowsEl.addEventListener('input', e => {
+  const row = e.target.closest('.orow');
+  if(!row) return;
+  const i = +row.dataset.i - 1;
+  const k = e.target.dataset.k;
+  if(k) ROWS[i][k] = e.target.value;
+  else if(e.target.classList.contains('or-name')) ROWS[i].name = e.target.value;
+  else if(e.target.classList.contains('or-prod')) ROWS[i].prod = e.target.value;
+  recalc();
+});
+
+// 手填姓名 → 去掉继承态
+rowsEl.addEventListener('focus', e => {
+  if(e.target.classList.contains('or-name') && e.target.classList.contains('inh')){
+    e.target.classList.remove('inh');
+    const tag = e.target.parentElement.querySelector('.itag');
+    if(!e.target.value){ e.target.value = ''; }
+    if(tag) tag.style.display = 'none';
+  }
+});
+
+document.getElementById('addrow').addEventListener('click', () => {
+  const last = ROWS[ROWS.length-1];
+  let inheritName = '', isInh = false;
+  // 向上找一个非空姓名
+  for(let i = ROWS.length - 1; i >= 0; i--){
+    if(ROWS[i].name.trim()){ inheritName = ROWS[i].name.trim(); isInh = true; break; }
+  }
+  ROWS.push({name:inheritName, prod:'', buy:'', sell:'', num:'1', other:'0', inh:isInh});
+  render();
+  const body = document.querySelectorAll('.scr-body')[1];
+  requestAnimationFrame(() => {
+    const lastRow = rowsEl.lastElementChild;
+    lastRow.scrollIntoView({behavior:'smooth', block:'nearest'});
+    // 焦点：有继承 → 落在产品；否则落在姓名
+    (isInh ? lastRow.querySelector('.or-prod') : lastRow.querySelector('.or-name')).focus();
+  });
+});
+
+/* 首页空态切换 */
+function toggleEmpty(btn){
+  const list = document.getElementById('homeList');
+  const empty = document.getElementById('homeEmpty');
+  const showEmpty = list.hidden === false;
+  list.hidden = showEmpty;
+  empty.hidden = !showEmpty;
+  btn.textContent = showEmpty ? '切列表' : '切空态';
+}
+
+render();
+</script>
+</body>
+</html>
