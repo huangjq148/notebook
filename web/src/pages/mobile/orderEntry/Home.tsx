@@ -1,8 +1,8 @@
-import { createOrderBatch, queryOrder, statistics } from '@/services/order';
+import { createOrderBatch, queryOrder } from '@/services/order';
 import { useUser } from '@/store';
 import classNames from 'classnames';
 import dayjs from 'dayjs';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import AppBar from './components/AppBar';
 import ImagePreview from './components/ImagePreview';
@@ -10,7 +10,9 @@ import { Toast, useToast } from './components/Overlay';
 import { ArrowUpIcon, CheckIcon, EmptyOrderIcon, OfflineIcon, SearchIcon } from './components/icons';
 import { formatAmount, orderAmount, toDecimal } from './money';
 import { readDrafts, readOutbox, removeOutbox } from './storage';
-import type { MobileOrder, SummaryInfo } from './types';
+import type { MobileOrder } from './types';
+import useOrderStatistics from '@/hooks/useOrderStatistics';
+import { formatQuantity } from '@/utils/orderMoney';
 import { useImageExport } from './useImageExport';
 import styles from './Home.module.less';
 import { setViewMode } from '@/utils/device';
@@ -77,14 +79,13 @@ const Home = () => {
   const userId = userInfo.id || '';
 
   const [range, setRange] = useState<Range>('today');
-  const [summary, setSummary] = useState<SummaryInfo | null>(null);
   const [orders, setOrders] = useState<MobileOrder[]>([]);
-  const [total, setTotal] = useState(0);
+  const [listTotal, setListTotal] = useState<{ query: Record<string, string>; total: number }>();
   const [page, setPage] = useState(1);
   const [keyword, setKeyword] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
-  const [offline, setOffline] = useState(false);
+  const [failedPage, setFailedPage] = useState<{ number: number; replace: boolean } | null>(null);
   const [draftCount, setDraftCount] = useState(0);
   const [outboxCount, setOutboxCount] = useState(0);
   const [syncing, setSyncing] = useState(false);
@@ -153,53 +154,68 @@ const Home = () => {
     };
   }, [range]);
 
-  const loadSummary = useCallback(async () => {
+  const query = useMemo(() => ({ ...rangeQuery, ...(search ? { keyword: search } : {}) }), [rangeQuery, search]);
+  const filteredTotal = listTotal?.query === query ? listTotal.total : undefined;
+  const total = filteredTotal ?? 0;
+  const { summary, loading: summaryLoading, failed: summaryFailed, refresh: loadSummary } =
+    useOrderStatistics(query, filteredTotal);
+
+  const activeQuery = useRef(query);
+  const requestSeq = useRef(0);
+  const pagePending = useRef(false);
+  const fetchPage = useCallback(async (nextPage: number, replace: boolean) => {
+    if (pagePending.current && !replace) return;
+    const seq = ++requestSeq.current;
+    pagePending.current = true;
+    setLoading(true);
+    if (replace) setListTotal(undefined);
+    const conditions = activeQuery.current;
     try {
-      const data = (await statistics(rangeQuery)) as SummaryInfo;
-      setSummary(data);
-      setOffline(false);
+      const result = await queryOrder({
+        ...conditions,
+        current: nextPage,
+        pageSize: PAGE_SIZE,
+      });
+      if (seq !== requestSeq.current) return;
+
+      const content = result?.content ?? [];
+      if (replace) {
+        setOrders(content);
+        const loadedIds = new Set(content.map((order) => order.id));
+        setSelectedIds((current) => current.filter((id) => loadedIds.has(id)));
+      } else {
+        setOrders((current) => {
+          const loadedIds = new Set(current.map((order) => order.id));
+          return [...current, ...content.filter((order) => !loadedIds.has(order.id))];
+        });
+      }
+      if (typeof result?.total === 'number') setListTotal({ query: conditions, total: result.total });
+      setPage(nextPage);
+      setFailedPage(null);
     } catch {
-      setOffline(true);
-    }
-  }, [rangeQuery]);
-
-  const fetchPage = useCallback(
-    async (nextPage: number, replace: boolean) => {
-      setLoading(true);
-      try {
-        const result = (await queryOrder({
-          current: nextPage,
-          pageSize: PAGE_SIZE,
-          ...rangeQuery,
-          ...(search ? { keyword: search } : {}),
-        })) as { content?: MobileOrder[]; total?: number };
-
-        const content = result?.content || [];
-        setOrders((current) => (replace ? content : [...current, ...content]));
-        setTotal(result?.total || 0);
-        setPage(nextPage);
-        setOffline(false);
-      } catch {
-        setOffline(true);
-      } finally {
+      if (seq === requestSeq.current) setFailedPage({ number: nextPage, replace });
+    } finally {
+      if (seq === requestSeq.current) {
+        pagePending.current = false;
         setLoading(false);
       }
-    },
-    [search, rangeQuery],
-  );
-
-  useEffect(() => {
-    loadSummary();
-  }, [loadSummary]);
+    }
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(keyword.trim()), 300);
     return () => window.clearTimeout(timer);
   }, [keyword]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    activeQuery.current = query;
+    setOrders([]);
+    setFailedPage(null);
     fetchPage(1, true);
-  }, [fetchPage]);
+    return () => {
+      requestSeq.current += 1;
+    };
+  }, [fetchPage, query]);
 
   // 切换日期档位 / 改搜索词后回到列表顶部，否则会停在上一档的滚动位置看着像没刷新
   useEffect(() => {
@@ -298,16 +314,16 @@ const Home = () => {
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!entries[0].isIntersecting) return;
-        if (loading || offline) return;
-        if (orders.length >= total) return;
+        if (!entries[0].isIntersecting || activeQuery.current !== query) return;
+        if (loading || failedPage) return;
+        if (page * PAGE_SIZE >= total) return;
         fetchPage(page + 1, false);
       },
       { root, rootMargin: '120px' },
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [fetchPage, loading, offline, orders.length, page, total]);
+  }, [fetchPage, loading, failedPage, page, query, total]);
 
   const refreshLocalState = useCallback(() => {
     if (!userId) return;
@@ -395,7 +411,7 @@ const Home = () => {
   };
 
   const selectableIds = orders.map((order) => order.id).filter((id): id is number => typeof id === 'number');
-  const allSelected = selectableIds.length > 0 && selectedIds.length === selectableIds.length;
+  const allSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedIds.includes(id));
 
   const toggleAll = () => {
     setSelectedIds(allSelected ? [] : selectableIds);
@@ -407,7 +423,7 @@ const Home = () => {
       showToast('先点选要导出的订单');
       return;
     }
-    openPreview(picked);
+    if (!loading && !failedPage?.replace) openPreview(picked);
   };
 
   /** 长按 480ms 进入选择模式并选中这张卡；滚动会触发 pointercancel 取消 */
@@ -442,13 +458,9 @@ const Home = () => {
     navigate(`/mobile/orders/detail/${order.id}`);
   };
 
-  const amount = splitAmount(formatAmount(summary?.sellMoney));
-  const profitValue = toDecimal(summary?.sellMoney)
-    .minus(toDecimal(summary?.buyMoney))
-    .minus(toDecimal(summary?.otherCost));
-  // MySQL 的 SUM(decimal) 会带出浮点尾巴（1893.9999999999998），这里最多保留 4 位
-  const piecesValue = Number(summary?.number || 0);
-  const pieces = Number.isFinite(piecesValue) ? String(Math.round(piecesValue * 10000) / 10000) : '0';
+  const amount = splitAmount(formatAmount(summary?.settlementMoney));
+  const profitValue = toDecimal(summary?.profit);
+  const pieces = formatQuantity(summary?.number);
   const weekday = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][dayjs().day()];
 
   return (
@@ -456,7 +468,7 @@ const Home = () => {
       <AppBar
         variant="home"
         compact={compact}
-        title={selectMode ? `已选 ${selectedIds.length} 单` : '我的订单'}
+        title={selectMode ? `已选 ${selectedIds.length} 条` : '我的订单'}
         subtitle={selectMode ? '点选要导出的订单，也可以长按任意一条进入' : `${dayjs().format('M 月 D 日')} · ${weekday}`}
         draftCount={selectMode ? 0 : draftCount}
         onDraftClick={selectMode ? undefined : () => navigate('/mobile/orders/drafts')}
@@ -488,33 +500,41 @@ const Home = () => {
                 </button>
               ))}
             </div>
-            <span className={styles.segCap}>{RANGE_CAPTION[range]}</span>
+            <span className={styles.segCap}>{search ? '搜索结果 · 含费用合计' : `${RANGE_CAPTION[range]} · 含费用`}</span>
           </div>
-          <div className={styles.amount}>
-            <span className={styles.cur}>¥</span>
-            {amount.integer}
-            <span className={styles.dec}>.{amount.decimal}</span>
-            {/* 收起态没有下面的 meta 行，单数件数挪到这里，信息不丢 */}
-            <span className={styles.amountCount}>
-              {summary?.orderCount ?? '0'} 单 · {pieces} 件
-            </span>
-          </div>
-          <div className={styles.meta}>
-            <div>
-              <b>{summary?.orderCount ?? '0'}</b>
-              <span>单</span>
-            </div>
-            <div>
-              <b>{pieces}</b>
-              <span>件</span>
-            </div>
-            <div className={profitValue.isNegative() ? styles.metaNegative : styles.metaHighlight}>
-              <b>
-                {profitValue.isNegative() ? '−' : ''}¥{formatAmount(profitValue.abs().toFixed(2))}
-              </b>
-              <span>毛利</span>
-            </div>
-          </div>
+          {summaryLoading && !failedPage?.replace && <span role="status">汇总加载中…</span>}
+          {summaryFailed && (
+            <button type="button" className={styles.stateButton} onClick={loadSummary}>汇总加载失败，重试</button>
+          )}
+          {summary && (
+            <>
+              <div className={styles.amount}>
+                <span className={styles.cur}>¥</span>
+                {amount.integer}
+                <span className={styles.dec}>.{amount.decimal}</span>
+                {/* 收起态没有下面的 meta 行，单数件数挪到这里，信息不丢 */}
+                <span className={styles.amountCount}>
+                  {summary.orderCount} 条 · {pieces} 件
+                </span>
+              </div>
+              <div className={styles.meta}>
+                <div>
+                  <b>{summary.orderCount}</b>
+                  <span>条</span>
+                </div>
+                <div>
+                  <b>{pieces}</b>
+                  <span>件</span>
+                </div>
+                <div className={profitValue.isNegative() ? styles.metaNegative : styles.metaHighlight}>
+                  <b>
+                    {profitValue.isNegative() ? '−' : ''}¥{formatAmount(profitValue.abs().toFixed(2))}
+                  </b>
+                  <span>毛利</span>
+                </div>
+              </div>
+            </>
+          )}
         </section>
 
       <div className={styles.scroll} ref={scrollRef}>
@@ -522,7 +542,7 @@ const Home = () => {
           <SearchIcon />
           <input
             value={keyword}
-            placeholder="搜姓名 / 产品，支持拼音首字母"
+            placeholder="搜姓名 / 产品"
             aria-label="搜索订单"
             onChange={(event) => setKeyword(event.target.value)}
           />
@@ -537,7 +557,7 @@ const Home = () => {
           </div>
         ) : null}
 
-        {offline && !orders.length ? (
+        {failedPage && !loading && !orders.length ? (
           <div className={styles.state}>
             <OfflineIcon />
             <h4>连不上家里的服务器</h4>
@@ -591,6 +611,16 @@ const Home = () => {
                 </article>
               );
             })}
+            {failedPage && (
+              <button
+                type="button"
+                className={styles.stateButton}
+                disabled={loading}
+                onClick={() => fetchPage(failedPage.number, failedPage.replace)}
+              >
+                {loading ? '重试中…' : failedPage.replace ? '刷新明细失败，重试' : '加载更多失败，重试'}
+              </button>
+            )}
           </div>
         ) : loading ? (
           <div className={styles.state}>
@@ -633,15 +663,15 @@ const Home = () => {
         {selectMode ? (
           <div className={styles.selectBar}>
             <button type="button" className={styles.ghost} onClick={toggleAll}>
-              {allSelected ? '取消全选' : `全选 ${selectableIds.length} 单`}
+              {allSelected ? '取消全选' : `全选已加载的 ${selectableIds.length} 条`}
             </button>
             <button
               type="button"
               className={styles.primary}
-              disabled={!selectedIds.length || exporting}
+              disabled={!selectedIds.length || loading || failedPage?.replace || exporting}
               onClick={handleExport}
             >
-              {exporting ? '生成中…' : selectedIds.length ? `生成图片 · ${selectedIds.length} 单` : '生成图片'}
+              {exporting ? '生成中…' : selectedIds.length ? `生成图片 · ${selectedIds.length} 条` : '生成图片'}
             </button>
           </div>
         ) : (

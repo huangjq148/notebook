@@ -6,7 +6,7 @@
  * 两端各写一份只会让样式慢慢分叉，所以统一放这里。
  */
 
-export const TABLE_HEADERS = ['品名', '日期', '单价', '数量', '总金额'];
+export const TABLE_HEADERS = ['品名', '日期', '单价', '数量', '其他费用', '含费用合计'];
 
 type Cell = string | number;
 

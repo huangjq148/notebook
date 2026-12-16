@@ -17,12 +17,16 @@ export default function copy(value: string, cb?: () => void) {
   textarea.value = value;
   // 将 textarea 插入到 body 中
   document.body.appendChild(textarea);
-  // 选中值并复制
-  textarea.select();
-  textarea.setSelectionRange(0, textarea.value.length);
-  document.execCommand('Copy');
-  document.body.removeChild(textarea);
-  if (cb && Object.prototype.toString.call(cb) === '[object Function]') {
-    cb();
+  let copied = false;
+  try {
+    textarea.select();
+    textarea.setSelectionRange(0, textarea.value.length);
+    copied = document.execCommand('copy');
+  } catch {
+    // Some browsers block clipboard access from this page.
+  } finally {
+    textarea.remove();
   }
+  if (copied) cb?.();
+  return copied;
 }

@@ -624,7 +624,12 @@ export default () => {
       const result = orderResult as any;
       setOrders(result.content || []);
       setTotal(result.total || 0);
-      setStatisticsInfo((statisticsResult as StatisticsInfo) || emptyStatistics);
+      setStatisticsInfo(statisticsResult ? {
+        buyMoney: Number(statisticsResult.buyMoney),
+        sellMoney: Number(statisticsResult.sellMoney),
+        otherCost: Number(statisticsResult.otherCost),
+        number: Number(statisticsResult.number),
+      } : emptyStatistics);
       setSelectedIds([]);
     } finally {
       setLoading(false);
@@ -648,8 +653,11 @@ export default () => {
       message.warning('未选择要复制的数据');
       return;
     }
-    copy(formatCopyText(selectedOrders));
-    message.success('复制成功');
+    if (copy(formatCopyText(selectedOrders))) {
+      message.success('复制成功');
+    } else {
+      message.error('复制失败，请重试');
+    }
   };
 
   const handleDelete = (order: MobileOrder) => {

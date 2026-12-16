@@ -30,7 +30,7 @@ func CreateOrderBatch(c *fiber.Ctx) error {
 		if errors.As(err, &validation) {
 			return c.Status(400).JSON(response.Error(err.Error()))
 		}
-		if errors.Is(err, services.ErrBatchConflict) {
+		if errors.Is(err, services.ErrOrderSubmissionConflict) {
 			return c.Status(409).JSON(response.Error(err.Error()))
 		}
 		log.Printf("[批量订单] 保存失败: %v", err)

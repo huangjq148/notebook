@@ -1,10 +1,7 @@
 import { Order } from '@/global';
 import type { BatchOrderInput } from '@/services/order';
 
-/** 后端返回的订单里自带 otherCost，但桌面端全局类型未声明，这里补一层 */
-export type MobileOrder = Order & {
-  otherCost?: string | null;
-};
+export type MobileOrder = Order;
 
 /**
  * 录入页一行 = 一条订单明细。
@@ -71,13 +68,4 @@ export type NameOption = {
 export type NameSimilarity = {
   type: 'same' | 'pinyin' | 'near' | 'none';
   target?: string;
-};
-
-/** 首页汇总口径 */
-export type SummaryInfo = {
-  orderCount: string;
-  number: string;
-  sellMoney: string;
-  buyMoney: string;
-  otherCost: string;
 };

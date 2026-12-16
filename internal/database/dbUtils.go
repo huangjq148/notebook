@@ -1,6 +1,7 @@
 package database
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"hjq-notebook/internal/utils"
@@ -9,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/jmoiron/sqlx"
 )
 
 type GenerateWhereSql struct {
@@ -32,8 +34,13 @@ func (g *GenerateWhereSql) getData() (string, []interface{}) {
 // Create
 // -----------------------------------------------------------------------------
 func Create(c *fiber.Ctx, tableName string, data interface{}) error {
+	_, err := CreateWith(c, DBConn, tableName, data)
+	return err
+}
+
+func CreateWith(c *fiber.Ctx, executor sqlx.Execer, tableName string, data interface{}) (sql.Result, error) {
 	if tableName == "" {
-		return errors.New("tableName 不能为空")
+		return nil, errors.New("tableName 不能为空")
 	}
 
 	userId := utils.GetUserId(c)
@@ -42,7 +49,7 @@ func Create(c *fiber.Ctx, tableName string, data interface{}) error {
 	// 解析请求体为 map
 	dataMap := make(map[string]interface{})
 	if err := c.BodyParser(&dataMap); err != nil {
-		return fmt.Errorf("解析请求体失败: %w", err)
+		return nil, fmt.Errorf("解析请求体失败: %w", err)
 	}
 
 	t := reflect.TypeOf(data)
@@ -79,11 +86,12 @@ func Create(c *fiber.Ctx, tableName string, data interface{}) error {
 	sql := fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)",
 		tableName, strings.Join(cols, ","), strings.Join(placeholders, ","))
 
-	if _, err := DBConn.Exec(sql, values...); err != nil {
-		return fmt.Errorf("插入失败: %w", err)
+	result, err := executor.Exec(sql, values...)
+	if err != nil {
+		return nil, fmt.Errorf("插入失败: %w", err)
 	}
 
-	return nil
+	return result, nil
 }
 
 // -----------------------------------------------------------------------------
@@ -131,12 +139,20 @@ func UpdateEntity(c *fiber.Ctx, tableName string, data interface{}) (interface{}
 // Update
 // -----------------------------------------------------------------------------
 func Update(c *fiber.Ctx, tableName string, data interface{}) (interface{}, error) {
+	return nil, update(c, DBConn, tableName, data, false)
+}
+
+func UpdateOwned(c *fiber.Ctx, executor sqlx.Execer, tableName string, data interface{}) error {
+	return update(c, executor, tableName, data, true)
+}
+
+func update(c *fiber.Ctx, executor sqlx.Execer, tableName string, data interface{}, owned bool) error {
 	userId := utils.GetUserId(c)
 	now := utils.GetNow()
 
 	dataMap := make(map[string]interface{})
 	if err := c.BodyParser(&dataMap); err != nil {
-		return nil, fmt.Errorf("解析请求体失败: %w", err)
+		return fmt.Errorf("解析请求体失败: %w", err)
 	}
 
 	t := reflect.TypeOf(data)
@@ -167,7 +183,7 @@ func Update(c *fiber.Ctx, tableName string, data interface{}) (interface{}, erro
 	}
 
 	if id == nil {
-		return nil, errors.New("缺少 id 参数")
+		return errors.New("缺少 id 参数")
 	}
 
 	sets = append(sets, "updateTime=?", "updateUser=?")
@@ -175,11 +191,16 @@ func Update(c *fiber.Ctx, tableName string, data interface{}) (interface{}, erro
 
 	sql := fmt.Sprintf("UPDATE %s SET %s WHERE id=?", tableName, strings.Join(sets, ","))
 
-	if _, err := DBConn.Exec(sql, values...); err != nil {
-		return nil, fmt.Errorf("更新失败: %w", err)
+	if owned {
+		sql += " AND createUser=?"
+		values = append(values, userId)
 	}
 
-	return nil, nil
+	if _, err := executor.Exec(sql, values...); err != nil {
+		return fmt.Errorf("更新失败: %w", err)
+	}
+
+	return nil
 }
 
 // -----------------------------------------------------------------------------

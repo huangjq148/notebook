@@ -70,6 +70,7 @@ export default () => {
       data: {},
     });
     searchForm();
+    queryStatistics();
   };
 
   const handleEditClick = (id: number) => {

@@ -40,7 +40,7 @@ export const useImageExport = (showToast: (text: string) => void) => {
         release();
         const url = URL.createObjectURL(blob);
         urlRef.current = url;
-        setPreview({ url, blob, count: orders.length });
+        setPreview({ url, blob, count: Math.min(orders.length, MAX_EXPORT_ROWS) });
       } catch {
         showToast('生成图片失败，请重试');
       } finally {

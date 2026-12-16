@@ -1,47 +1,12 @@
-import { TABLE_HEADERS, drawTableImage } from '@/utils/tableImage';
-import Decimal from 'decimal.js';
-import { formatAmount, orderAmount, toDecimal } from './money';
+import { buildOrderSheet } from '@/utils/orderSheet';
+import { drawTableImage } from '@/utils/tableImage';
 import type { MobileOrder } from './types';
 
-/**
- * 订单图片：和电脑端「生成图片」完全一样的一张朴素表格
- * —— 品名 / 日期 / 单价 / 数量 / 总金额，末行汇总。
- * 绘制共用 `utils/tableImage`，白底 + 1px 灰网格，不做卡片、标题、页脚。
- *
- * 唯一的口径差异在数据侧（不是样式）：「总金额」沿用移动端 orderAmount
- * = 售价 × 数量 + 其他费用，和列表、详情页显示的金额一致。
- */
-
-/** 超过这个条数就截断，避免 canvas 触到浏览器尺寸上限导致整张空白 */
+/** 超过此条数时限制图片高度，避免超出浏览器画布容量。 */
 export const MAX_EXPORT_ROWS = 150;
 
-const formatQty = (value?: string | null): string => {
-  const text = toDecimal(value).toFixed(4).replace(/\.?0+$/, '');
-  return text || '0';
-};
-
-const dayOf = (order: MobileOrder): string => (order.orderTime || order.createTime || '').slice(0, 10);
-
-export const buildTableRows = (orders: MobileOrder[]): (string | number)[][] => {
-  // 第一行必须是表头：drawTableImage 按 rows[0] 当表头、末行当汇总
-  const rows: (string | number)[][] = [
-    TABLE_HEADERS,
-    ...orders.map((order) => [
-      order.name || '—',
-      dayOf(order),
-      formatAmount(order.sellPrice),
-      formatQty(order.number),
-      formatAmount(orderAmount(order)),
-    ]),
-  ];
-
-  const total = orders.reduce((sum, order) => sum.plus(orderAmount(order)), new Decimal(0));
-  rows.push(['汇总', '', '', '', formatAmount(total.toFixed(2))]);
-  return rows;
-};
-
 export const renderOrderImage = (orders: MobileOrder[]): HTMLCanvasElement => {
-  const canvas = drawTableImage(buildTableRows(orders.slice(0, MAX_EXPORT_ROWS)));
+  const canvas = drawTableImage(buildOrderSheet(orders.slice(0, MAX_EXPORT_ROWS)));
   if (!canvas) throw new Error('当前浏览器不支持生成图片');
   return canvas;
 };

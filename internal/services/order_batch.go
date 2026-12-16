@@ -2,10 +2,7 @@ package services
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -41,7 +38,6 @@ type BatchValidationError struct{ Message string }
 
 func (e *BatchValidationError) Error() string { return e.Message }
 
-var ErrBatchConflict = errors.New("提交编号已用于不同的订单内容，请重新发起提交")
 var batchRequestIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
 var batchNumberPattern = regexp.MustCompile(`^[0-9]{1,12}(\.[0-9]{1,4})?$`)
 
@@ -102,8 +98,6 @@ func CreateOrdersBatch(ctx context.Context, db *sqlx.DB, userID, requestID strin
 	if err != nil {
 		return result, err
 	}
-	digest := sha256.Sum256(payload)
-	hash := hex.EncodeToString(digest[:])
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 	tx, err := db.BeginTxx(ctx, nil)
@@ -111,26 +105,12 @@ func CreateOrdersBatch(ctx context.Context, db *sqlx.DB, userID, requestID strin
 		return result, err
 	}
 	defer tx.Rollback()
-	_, err = tx.ExecContext(ctx, `INSERT INTO t_order_batch (createUser,requestId,payloadHash,orderIds,createTime)
- VALUES (?,?,?,'',?) ON DUPLICATE KEY UPDATE requestId=requestId`, userID, requestID, hash, utils.GetNow())
+	orderIDs, err := ClaimOrderSubmission(ctx, tx, userID, requestID, payload)
 	if err != nil {
 		return result, err
 	}
-	var receipt struct {
-		Hash string `db:"payloadHash"`
-		IDs  string `db:"orderIds"`
-	}
-	err = tx.GetContext(ctx, &receipt, `SELECT payloadHash,orderIds FROM t_order_batch WHERE createUser=? AND requestId=? FOR UPDATE`, userID, requestID)
-	if err != nil {
-		return result, err
-	}
-	if receipt.Hash != hash {
-		return result, ErrBatchConflict
-	}
-	if receipt.IDs != "" {
-		err = json.Unmarshal([]byte(receipt.IDs), &result.OrderIDs)
-		result.Replayed = true
-		return result, err
+	if orderIDs != nil {
+		return BatchOrderResult{OrderIDs: orderIDs, Replayed: true}, nil
 	}
 	result.OrderIDs = make([]int64, 0, len(orders))
 	for _, order := range orders {
@@ -146,9 +126,7 @@ func CreateOrdersBatch(ctx context.Context, db *sqlx.DB, userID, requestID strin
 		}
 		result.OrderIDs = append(result.OrderIDs, id)
 	}
-	ids, _ := json.Marshal(result.OrderIDs)
-	_, err = tx.ExecContext(ctx, `UPDATE t_order_batch SET orderIds=? WHERE createUser=? AND requestId=?`, string(ids), userID, requestID)
-	if err != nil {
+	if err := SaveOrderSubmission(ctx, tx, userID, requestID, result.OrderIDs); err != nil {
 		return BatchOrderResult{}, err
 	}
 	if err := tx.Commit(); err != nil {

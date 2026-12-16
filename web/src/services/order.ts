@@ -2,15 +2,25 @@ import { Order } from '@/global';
 import type { PagedResult } from '@/hooks/useTable';
 import request from '@/utils/request';
 
-export const createOrder = async (data: Order): Promise<void> => {
-  return request(`/order`, {
+export const createOrder = (data: Order, requestId?: string) =>
+  request<{ orderId: number; replayed: boolean } | null>('/order', {
     method: 'POST',
     data,
+    headers: requestId ? { 'Idempotency-Key': requestId } : undefined,
   });
+
+export type OrderStatistics = {
+  buyMoney: string;
+  sellMoney: string;
+  number: string;
+  otherCost: string;
+  settlementMoney: string;
+  profit: string;
+  orderCount: string;
 };
 
-export const statistics = async (conditions: Record<string, unknown>): Promise<any> => {
-  return request(`/order/statistics`, {
+export const statistics = (conditions: Record<string, unknown>) => {
+  return request<OrderStatistics>(`/order/statistics`, {
     method: 'GET',
     params: conditions,
   });

@@ -6,222 +6,123 @@ import (
 	"hjq-notebook/internal/model"
 	"hjq-notebook/internal/model/response"
 	"hjq-notebook/internal/oplog"
-	"hjq-notebook/internal/services"
 	"hjq-notebook/internal/utils"
+	"log"
 	"strconv"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
 )
 
-func handleSearchCondition(c *fiber.Ctx) (string, []interface{}) {
-	var paramKeys []string
-	var paramValues []interface{}
-	userId := utils.GetUserId(c)
+const orderColumns = `id, COALESCE(name,'') AS name, COALESCE(contact,'') AS contact, phone, address,
+	COALESCE(buyPrice,'') AS buyPrice, COALESCE(sellPrice,'') AS sellPrice, COALESCE(number,'') AS number,
+	otherCost, remark, COALESCE(status,'') AS status, COALESCE(stockId,0) AS stockId,
+	COALESCE(orderTime,'') AS orderTime, createUser, updateUser, createTime, updateTime`
 
-	paramKeys = append(paramKeys, "createUser=?")
-	paramValues = append(paramValues, userId)
+const orderSnapshotSQL = "SELECT " + orderColumns + " FROM t_order WHERE id=? AND createUser=?"
 
-	if c.Query("name") != "" {
-		paramKeys = append(paramKeys, "name like ?")
-		paramValues = append(paramValues, "%"+c.Query("name")+"%")
-	}
+func orderSearchCondition(c *fiber.Ctx, userID string) (string, []interface{}) {
+	conditions := []string{"createUser=?"}
+	args := []interface{}{userID}
 
-	if c.Query("contact") != "" {
-		paramKeys = append(paramKeys, "contact like ?")
-		paramValues = append(paramValues, "%"+c.Query("contact")+"%")
-	}
-
-	if c.Query("startCreateDate") != "" {
-		paramKeys = append(paramKeys, "orderTime >= ?")
-		paramValues = append(paramValues, c.Query("startCreateDate"))
-	}
-
-	if c.Query("endCreateDate") != "" {
-		paramKeys = append(paramKeys, "orderTime <= ?")
-		paramValues = append(paramValues, c.Query("endCreateDate"))
-	}
-
-	if c.Query("status") != "" {
-		paramKeys = append(paramKeys, "status like ?")
-		paramValues = append(paramValues, "%"+c.Query("status")+"%")
-	}
-
-	whereSql := " where 1=1 and " + strings.Join(paramKeys, " and ")
-
-	return whereSql, paramValues
-}
-
-// Statistics 统计订单信息
-func OrderStatistics(c *fiber.Ctx) error {
-	type StatisticsInfo struct {
-		BuyMoney  string `db:"buyMoney" json:"buyMoney"`
-		SellMoney string `db:"sellMoney" json:"sellMoney"`
-		Number    string `db:"number" json:"number"`
-		OtherCost string `db:"otherCost" json:"otherCost"`
-		// OrderCount 单数（行数），移动端首页汇总条需要
-		OrderCount string `db:"orderCount" json:"orderCount"`
-	}
-
-	var result StatisticsInfo
-	whereSql, paramValues := handleSearchCondition(c)
-	db := database.DBConn
-
-	finalSql := "select IFNULL(sum(t.buyPrice*t.number),0) buyMoney,IFNULL(sum(t.sellPrice*t.number),0) sellMoney,IFNULL(sum(t.number),0) number, IFNULL(sum(t.otherCost),0) otherCost, COUNT(1) orderCount from t_order t " + whereSql
-
-	db.Get(&result, finalSql, paramValues...)
-
-	return c.JSON(fiber.Map{"status": "success", "message": "查询成功", "data": result})
-}
-
-// CreateOrder 创建订单
-func CreateOrder(c *fiber.Ctx) error {
-	var order model.Order
-
-	if err := c.BodyParser(&order); err != nil {
-		return err
-	}
-
-	if err := database.Create(c, "t_order", order); err != nil {
-		// 订单没有落库：此时不能写改后快照，否则审计里会出现「不存在的新增」
-		return c.JSON(response.Error("创建订单失败"))
-	}
-
-	// 操作日志：订单已落库，先记录改后数据再扣库存。
-	// 这样即使 OutStock 失败（接口返回失败），也能回溯「创建了什么」。
-	oplog.SetSnapshot(c, nil, order)
-
-	if err := OutStock(order.StockId, order.Number); err != nil {
-		return c.JSON(response.Error(err.Error()))
-	}
-
-	return c.JSON(response.Success(nil, "创建成功"))
-}
-
-// RevokeStockOrder 撤销来自库存的订单
-func RevokeStockOrder(c *fiber.Ctx) error {
-	var oldOrder model.Order
-	id := c.Params("id")
-
-	if id != "" {
-		intId, err := strconv.Atoi(id)
-		if err != nil {
-			return c.JSON(response.Error("id 错误"))
-		}
-		// 查不到旧记录时跳过快照，避免落一条零值快照（{"id":0,...}）误导排查
-		if order, e := services.GetOrderById(c, intId); e == nil {
-			oldOrder = order
-
-			// 操作日志：撤销即删除订单，记录被删掉的旧订单
-			oplog.SetSnapshot(c, oldOrder, nil)
+	for _, filter := range []struct {
+		query, condition string
+		contains         bool
+	}{
+		{"name", "name LIKE ?", true},
+		{"contact", "contact LIKE ?", true},
+		{"startCreateDate", "orderTime >= ?", false},
+		{"endCreateDate", "orderTime <= ?", false},
+		{"status", "status = ?", false},
+	} {
+		if value := strings.TrimSpace(c.Query(filter.query)); value != "" {
+			if filter.contains {
+				value = "%" + value + "%"
+			}
+			conditions = append(conditions, filter.condition)
+			args = append(args, value)
 		}
 	}
 
-	err := OutStock(oldOrder.StockId, "-"+oldOrder.Number)
-
-	if err != nil {
-		return c.JSON(response.Error("更新库存失败"))
-	}
-
-	err = services.DeleteOrder(c, id)
-
-	if err != nil {
-		return c.JSON(response.Error("删除订单数据失败"))
-	}
-
-	return c.JSON(response.Success("", "修改成功"))
-}
-
-// QueryOrderList 查询订单列表
-//
-// 默认走通用分页（条件之间是 AND）。移动端搜索框只有一个输入框，语义是
-// 「姓名 或 产品名 命中即可」，因此 keyword 走单独分支，其余参数保持原行为。
-func QueryOrderList(c *fiber.Ctx) error {
 	if keyword := strings.TrimSpace(c.Query("keyword")); keyword != "" {
-		return queryOrderListByKeyword(c, keyword)
+		like := "%" + keyword + "%"
+		conditions = append(conditions, "(name LIKE ? OR contact LIKE ?)")
+		args = append(args, like, like)
 	}
 
-	type OrderQueryCondition struct {
-		Table           string `table:"t_order"`
-		Name            string `db:"name" json:"name" op:"like"`
-		Contact         string `db:"contact" json:"contact" op:"like"`
-		StartCreateDate string `db:"orderTime" json:"startCreateDate" op:">="`
-		EndCreateDate   string `db:"orderTime" json:"endCreateDate" op:"<="`
-		Status          string `db:"status" json:"status" op:"="`
+	return " WHERE " + strings.Join(conditions, " AND "), args
+}
+
+type orderStatistics struct {
+	BuyMoney        string `db:"buyMoney" json:"buyMoney"`
+	SellMoney       string `db:"sellMoney" json:"sellMoney"`
+	Number          string `db:"number" json:"number"`
+	OtherCost       string `db:"otherCost" json:"otherCost"`
+	SettlementMoney string `db:"settlementMoney" json:"settlementMoney"`
+	Profit          string `db:"profit" json:"profit"`
+	OrderCount      string `db:"orderCount" json:"orderCount"`
+}
+
+func OrderStatistics(c *fiber.Ctx) error {
+	where, args := orderSearchCondition(c, utils.GetUserId(c))
+	// 明细金额按分舍入后相加，与客户账单上每一行对得上。
+	const query = `SELECT
+		COALESCE(SUM(ROUND(cost, 2)), 0) AS buyMoney,
+		COALESCE(SUM(ROUND(sales, 2)), 0) AS sellMoney,
+		COALESCE(SUM(quantity), 0) AS number,
+		COALESCE(SUM(ROUND(fee, 2)), 0) AS otherCost,
+		COALESCE(SUM(ROUND(sales + fee, 2)), 0) AS settlementMoney,
+		COALESCE(SUM(ROUND(sales - cost - fee, 2)), 0) AS profit,
+		COUNT(*) AS orderCount
+	FROM (
+		SELECT buy * quantity AS cost, sell * quantity AS sales, quantity, fee
+		FROM (
+			SELECT
+				COALESCE(CAST(NULLIF(TRIM(buyPrice), '') AS DECIMAL(30, 10)), 0) AS buy,
+				COALESCE(CAST(NULLIF(TRIM(sellPrice), '') AS DECIMAL(30, 10)), 0) AS sell,
+				COALESCE(CAST(NULLIF(TRIM(number), '') AS DECIMAL(30, 10)), 0) AS quantity,
+				COALESCE(CAST(NULLIF(TRIM(otherCost), '') AS DECIMAL(30, 10)), 0) AS fee
+			FROM t_order`
+
+	var result orderStatistics
+	if err := database.DBConn.Get(&result, query+where+") AS order_values) AS order_amounts", args...); err != nil {
+		log.Printf("订单汇总查询失败: %v", err)
+		return c.JSON(response.Error("订单汇总查询失败"))
 	}
-	var queryResult []model.Order
-
-	result, e := database.QueryPage(c, &queryResult, OrderQueryCondition{})
-
-	if e != nil {
-		return c.JSON(response.Error(e.Error()))
-	}
-
 	return c.JSON(response.Success(result, "查询成功"))
 }
 
-// queryOrderListByKeyword 按关键字在「姓名 / 产品名」上做 OR 匹配。
-// 分页参数与 QueryPage 的约定保持一致，并给 pageSize 加上限，防止一次拉全表。
-func queryOrderListByKeyword(c *fiber.Ctx, keyword string) error {
-	userId := utils.GetUserId(c)
-	pageSize, _ := strconv.Atoi(c.Query("pageSize", "20"))
-	current, _ := strconv.Atoi(c.Query("current", "1"))
-	if pageSize <= 0 || pageSize > 100 {
-		pageSize = 20
+// QueryOrderList 查询订单明细，筛选条件与汇总共用。
+func QueryOrderList(c *fiber.Ctx) error {
+	defaultPageSize := 10
+	if strings.TrimSpace(c.Query("keyword")) != "" {
+		defaultPageSize = 20
 	}
-	if current <= 0 {
+	pageSize, _ := strconv.Atoi(c.Query("pageSize"))
+	if pageSize < 1 || pageSize > 100 {
+		pageSize = defaultPageSize
+	}
+	current, _ := strconv.Atoi(c.Query("current"))
+	if current < 1 {
 		current = 1
 	}
 
-	like := "%" + keyword + "%"
-	where := " where createUser=? and (name like ? or contact like ?)"
-	args := []interface{}{userId, like, like}
-
-	// 移动端首页的日期档位与搜索框会同时生效，这里不能把日期条件丢掉，
-	// 否则「近 7 天 + 搜姓名」会变成搜全部历史。
-	if start := strings.TrimSpace(c.Query("startCreateDate")); start != "" {
-		where += " and orderTime >= ?"
-		args = append(args, start)
-	}
-	if end := strings.TrimSpace(c.Query("endCreateDate")); end != "" {
-		where += " and orderTime <= ?"
-		args = append(args, end)
-	}
-
+	where, args := orderSearchCondition(c, utils.GetUserId(c))
 	db := database.DBConn
+	var total int
+	if err := db.Get(&total, "SELECT COUNT(*) FROM t_order"+where, args...); err != nil {
+		return c.JSON(response.Error("订单条数查询失败"))
+	}
 
 	orders := []model.Order{}
-	pageArgs := append(append([]interface{}{}, args...), (current-1)*pageSize, pageSize)
-	if err := db.Select(&orders, "select * from t_order"+where+" order by createTime desc, id desc limit ?,?",
-		pageArgs...); err != nil {
-		return c.JSON(response.Error("查询失败"))
-	}
-
-	var total int
-	if err := db.Get(&total, "select count(1) from t_order"+where, args...); err != nil {
-		return c.JSON(response.Error("统计失败"))
+	if total > 0 && current <= (total-1)/pageSize+1 {
+		if err := db.Select(&orders, "SELECT "+orderColumns+" FROM t_order"+where+
+			" ORDER BY createTime DESC, id DESC LIMIT ?, ?", append(args, (current-1)*pageSize, pageSize)...); err != nil {
+			return c.JSON(response.Error("订单列表查询失败"))
+		}
 	}
 
 	return c.JSON(response.Success(fiber.Map{"content": orders, "total": total}, "查询成功"))
-}
-
-// DeleteOrder 删除订单
-func DeleteOrder(c *fiber.Ctx) error {
-	id := c.Params("id")
-
-	// 操作日志：删除前先取旧记录，作为「改前」快照
-	var before model.Order
-	if e := database.DBConn.Get(&before, "select * from t_order where id=?", id); e == nil {
-		oplog.SetSnapshot(c, before, nil)
-	}
-
-	error := services.DeleteOrder(c, id)
-
-	if error != nil {
-		return c.JSON(response.Error(error.Error()))
-	}
-
-	return c.JSON(response.Success(nil, "删除成功"))
 }
 
 // GetOrderById 根据 ID 获取订单
@@ -233,40 +134,11 @@ func GetOrderById(c *fiber.Ctx) error {
 	if err != nil {
 		return c.JSON(fiber.Map{"status": "error", "message": "id 错误"})
 	}
-	e := database.GetById(c, "t_order", intId, &order)
-
-	if e != nil {
-		fmt.Println("err=", e)
-		return c.JSON(response.Error(e.Error()))
+	if err := database.DBConn.Get(&order, orderSnapshotSQL, intId, utils.GetUserId(c)); err != nil {
+		return c.JSON(response.Error("查找不到数据"))
 	}
 
 	return c.JSON(response.Success(order, "查询成功"))
-}
-
-// UpdateOrder 更新订单
-func UpdateOrder(c *fiber.Ctx) error {
-	var order model.Order
-
-	if err := c.BodyParser(&order); err != nil {
-		return c.JSON(response.Error("参数格式错误" + err.Error()))
-	}
-
-	// 操作日志：更新前取旧记录，配合请求体形成「改前/改后」对照
-	var before model.Order
-	if e := database.DBConn.Get(&before, "select * from t_order where id=?", order.Id); e == nil {
-		oplog.SetSnapshot(c, before, order)
-	} else {
-		oplog.SetSnapshot(c, nil, order)
-	}
-
-	_, e := database.Update(c, "t_order", order)
-
-	if e != nil {
-		fmt.Println("err=", e)
-		return c.JSON(response.Error("修改失败"))
-	}
-
-	return c.JSON(response.Success("", "修改成功"))
 }
 
 // ChangeStatus 修改订单状态
@@ -283,8 +155,12 @@ func ChangeStatus(c *fiber.Ctx) error {
 	newOrder.Status = status
 
 	// 操作日志：状态变更同样保留旧值
+	orderID, err := strconv.Atoi(id)
+	if err != nil {
+		return c.JSON(response.Error("id 错误"))
+	}
 	var before model.Order
-	if e := database.DBConn.Get(&before, "select * from t_order where id=?", id); e == nil {
+	if e := database.GetById(c, "t_order", orderID, &before); e == nil {
 		oplog.SetSnapshot(c, before, newOrder)
 	}
 

@@ -42,6 +42,7 @@ declare interface Order extends CreateInfo {
   buyPrice: string;
   sellPrice: string;
   number: string;
+  otherCost?: string | null;
   remark?: string | null;
   status: string;
   stockId: number;

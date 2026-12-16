@@ -1,45 +1,18 @@
 import { DeleteConfirmButton, DateRangePicker, OrderContactInput, OrderProductInput, SearchForm, TextButton, Table } from '@/components';
 import { useTable } from '@/hooks';
-import { deleteOrder, queryOrder, revokeStockOrder, statistics } from '@/services/order';
+import { deleteOrder, queryOrder, revokeStockOrder } from '@/services/order';
 import { Button, Form, message, Modal, Space } from 'antd';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import BatchCreate from './BatchCreate';
 import EditPage from './Edit';
 import { copy } from '@/utils';
 import dayjs from 'dayjs';
-import Decimal from 'decimal.js';
 import styles from './index.module.less';
 import { Order } from '@/global';
-import { TABLE_HEADERS, drawTableImage } from '@/utils/tableImage';
-
-const buildSheetData = (orders: Order[]) => {
-  const sheetData: any[][] = [TABLE_HEADERS];
-  let totalSum = 0;
-
-  orders.forEach((item) => {
-    const price = parseFloat(item.sellPrice);
-    const qty = parseFloat(item.number);
-    const amount = parseFloat(Decimal.mul(price, qty).toFixed(2));
-    totalSum += amount;
-    sheetData.push([
-      item.name,
-      dayjs(item.orderTime || item.createTime).format('YYYY-MM-DD'),
-      price,
-      qty,
-      amount,
-    ]);
-  });
-
-  sheetData.push(['汇总', '', '', '', parseFloat(totalSum.toFixed(2))]);
-  return sheetData;
-};
-
-interface Statistics {
-  buyMoney: number;
-  sellMoney: number;
-  number: number;
-  otherCost: number;
-}
+import { drawTableImage } from '@/utils/tableImage';
+import { buildOrderCopyText, buildOrderSheet } from '@/utils/orderSheet';
+import { formatAmount, orderProfit, orderTotal, toDecimal } from '@/utils/orderMoney';
+import useOrderStatistics from '@/hooks/useOrderStatistics';
 
 export default () => {
   const [form] = Form.useForm();
@@ -80,7 +53,7 @@ export default () => {
     return () => observer.disconnect();
   });
   const [conditions, setConditions] = useState<Record<string, any>>({});
-  const { dataSource, loading, searchForm, pagination, handlePageChange } = useTable<Order>({
+  const { dataSource, loading, failed: listFailed, filteredTotal, pagination, handlePageChange } = useTable<Order>({
     request: queryOrder,
     conditions,
     defaultPageSize: 15,
@@ -94,38 +67,39 @@ export default () => {
   const [imageModalOpen, setImageModalOpen] = useState(false);
   const [generatedImageUrl, setGeneratedImageUrl] = useState('');
   const generatedImageUrlRef = useRef('');
-  const [selectedDataStr, setSelectDataStr] = useState('');
   const [selectedRows, setSelectedRows] = useState<Order[]>([]);
-  const [statisticsInfo, setStatisticsInfo] = useState<Statistics>({
-    sellMoney: 0,
-    buyMoney: 0,
-    number: 0,
-    otherCost: 0,
-  });
+  const { summary, loading: summaryLoading, failed: summaryFailed, refresh: refreshSummary } =
+    useOrderStatistics(conditions, filteredTotal);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const queryStatistics = async (innerConditions?: any) => {
-    const result = await statistics(innerConditions ?? conditions);
-    setStatisticsInfo(result as Statistics);
-  };
+  useEffect(() => () => {
+    clearTimeout(searchTimer.current);
+    if (generatedImageUrlRef.current) URL.revokeObjectURL(generatedImageUrlRef.current);
+  }, []);
 
-  const handleSearchForm = () => {
-    searchForm();
-    queryStatistics();
+  const refreshOrders = () => {
+    // Mutation callbacks can finish after a filter change. Refresh the current filter and page.
+    setSelectedRows([]);
+    handlePageChange((current) => ({ ...current, current: 1 }));
+    setConditions((current) => ({ ...current }));
   };
 
   const handleOrderDelete = async (id = 0) => {
     await deleteOrder(id);
     message.success('删除成功');
-    handleSearchForm();
+    refreshOrders();
   };
 
   const handleCopyClick = () => {
-    if (!selectedDataStr) {
+    if (!selectedRows.length) {
       message.warning('未选择要复制的数据');
       return;
     }
-    copy(selectedDataStr);
-    message.success('复制成功');
+    if (copy(buildOrderCopyText(selectedRows))) {
+      message.success('复制成功');
+    } else {
+      message.error('复制失败，请重试');
+    }
   };
 
   const handleContactClick = (contact: string) => {
@@ -153,6 +127,7 @@ export default () => {
   };
 
   const handleFormSearch = (values: any) => {
+    clearTimeout(searchTimer.current);
     const { createTime, ...restValues } = values;
     let newConditions = restValues;
 
@@ -164,12 +139,12 @@ export default () => {
       };
     }
 
+    setSelectedRows([]);
+    handlePageChange((current) => ({ ...current, current: 1 }));
     setConditions(newConditions);
-    queryStatistics(newConditions);
   };
 
   // 查询条件变化时自动发起查询（防抖 300ms）
-  const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const handleFormValuesChange = (_: any, allValues: any) => {
     if (searchTimer.current) {
       clearTimeout(searchTimer.current);
@@ -180,7 +155,7 @@ export default () => {
   };
 
   const handleAfterEdit = () => {
-    handleSearchForm();
+    refreshOrders();
     // 延迟关闭弹框，让表单有时间重置
     setTimeout(() => {
       setModalOptions({
@@ -192,7 +167,7 @@ export default () => {
 
   const handleAfterBatchCreate = () => {
     setBatchModalOpen(false);
-    handleSearchForm();
+    refreshOrders();
   };
 
   const handleEditClick = (id?: number) => {
@@ -212,7 +187,7 @@ export default () => {
       cancelText: '取消',
       onOk: async () => {
         await revokeStockOrder(order.id ?? 0);
-        handleSearchForm();
+        refreshOrders();
         message.success('撤销库存订单成功');
       },
     });
@@ -251,16 +226,8 @@ export default () => {
     },
     {
       title: '利润',
-      dataIndex: 'number',
-      render: (text: string, record: any) => {
-        return (
-          <>
-            {parseFloat(
-              `${record.sellPrice * record.number - record.buyPrice * record.number - record.otherCost}`,
-            ).toFixed(2)}
-          </>
-        );
-      },
+      key: 'profit',
+      render: (_: unknown, record: Order) => formatAmount(orderProfit(record)),
     },
     // {
     //     title: '备注',
@@ -314,33 +281,13 @@ export default () => {
     },
   ];
 
-  const rowSelection = {
-    onChange: (selectedRowKeys: React.Key[], rows: Order[]) => {
-      setSelectedRows(rows);
-      const result: string[] = [];
-      let total = 0;
-      rows.map((item) => {
-        let sum = 0;
-        sum += Math.round(Decimal.mul(parseFloat(item.sellPrice), parseFloat(item.number + '')).toNumber());
-        total += sum;
-        if (parseFloat(item.number) == 1) {
-          result.push(`${item.name}：${sum}`);
-        } else {
-          result.push(`${item.name}：${item.number} * ${item.sellPrice} = ${sum}`);
-        }
-      });
-      result.push(`总计：${total.toFixed(0)}`);
-      setSelectDataStr(result.join('\n'));
-    },
-  };
-
   const handleGenerateImage = () => {
     if (!selectedRows.length) {
       message.warning('请先选择要导出的数据');
       return;
     }
 
-    const canvas = drawTableImage(buildSheetData(selectedRows));
+    const canvas = drawTableImage(buildOrderSheet(selectedRows));
     if (!canvas) {
       message.error('生成图片失败');
       return;
@@ -379,10 +326,6 @@ export default () => {
     link.click();
   };
 
-  useEffect(() => {
-    queryStatistics();
-  }, []);
-
   return (
     <div className={styles.orderPage}>
       <SearchForm>
@@ -407,10 +350,10 @@ export default () => {
               <Button type="primary" onClick={() => setBatchModalOpen(true)}>
                 批量新增
               </Button>
-              <Button type="primary" onClick={handleCopyClick}>
+              <Button disabled={!selectedRows.length || loading || listFailed} onClick={handleCopyClick}>
                 复制
               </Button>
-              <Button type="primary" onClick={handleGenerateImage}>
+              <Button disabled={!selectedRows.length || loading || listFailed} onClick={handleGenerateImage}>
                 生成图片
               </Button>
             </Space>
@@ -418,33 +361,47 @@ export default () => {
         </Form>
       </SearchForm>
       <SearchForm>
-        <div>
-          汇总：
-          <Space size="large">
-            <span>
-              总成本：
-              {parseFloat(`${statisticsInfo.buyMoney}`).toFixed(2)}
+        <Space size={[16, 8]} wrap>
+          <strong>汇总</strong>
+          {summaryLoading && !listFailed && <span role="status">加载中…</span>}
+          {summaryFailed && (
+            <span role="status">
+              汇总加载失败 <TextButton onClick={refreshSummary}>重试</TextButton>
             </span>
-            <span>
-              总售价：
-              {parseFloat(`${statisticsInfo.sellMoney}`).toFixed(2)}
+          )}
+          {summary && (
+            <>
+              <span className={styles.summaryMetric}>
+                销售额 <strong className={styles.summarySales}>¥{formatAmount(summary.sellMoney)}</strong>
+              </span>
+              <span className={styles.summaryMetric}>
+                费用 <strong className={styles.summaryFees}>¥{formatAmount(summary.otherCost)}</strong>
+              </span>
+              <span className={styles.summaryMetric}>
+                含费用合计 <strong className={styles.summarySettlement}>¥{formatAmount(summary.settlementMoney)}</strong>
+              </span>
+              <span className={styles.summaryMetric}>
+                成本 <strong className={styles.summaryCost}>¥{formatAmount(summary.buyMoney)}</strong>
+              </span>
+              <span className={styles.summaryMetric}>
+                利润{' '}
+                <strong className={toDecimal(summary.profit).lt(0) ? styles.summaryLoss : styles.summaryProfit}>
+                  ¥{formatAmount(summary.profit)}
+                </strong>
+              </span>
+            </>
+          )}
+          {listFailed && (
+            <span role="status">
+              明细加载失败 <TextButton onClick={refreshOrders}>重试</TextButton>
             </span>
-            <span>
-              其他费用：
-              {parseFloat(`${statisticsInfo.otherCost}`).toFixed(2)}
+          )}
+          {!listFailed && selectedRows.length > 0 && (
+            <span className={styles.summaryMetric}>
+              已选 {selectedRows.length} 条 <strong className={styles.summarySettlement}>¥{formatAmount(orderTotal(selectedRows))}</strong>
             </span>
-            <span>
-              总利润：
-              {parseFloat(`${statisticsInfo.sellMoney - statisticsInfo.buyMoney - statisticsInfo.otherCost}`).toFixed(
-                2,
-              )}
-            </span>
-            <span>
-              总数量：
-              {parseFloat(`${statisticsInfo.number}`).toFixed(1)}
-            </span>
-          </Space>
-        </div>
+          )}
+        </Space>
       </SearchForm>
 
       <div ref={tableCardRef} className={`${styles.tableWrapper} ${styles.orderTable}`}>
@@ -452,13 +409,20 @@ export default () => {
           scroll={{ x: 'max-content', y: tableScrollHeight }}
           rowSelection={{
             type: 'checkbox' as const,
-            ...rowSelection,
+            selectedRowKeys: selectedRows.map((row) => row.id!),
+            getCheckboxProps: () => ({ disabled: loading || listFailed }),
+            onChange: (_: React.Key[], rows: Order[]) => {
+              if (!loading && !listFailed) setSelectedRows(rows);
+            },
           }}
           rowKey="id"
           loading={loading}
           pagination={pagination}
-          onChange={handlePageChange}
-          dataSource={dataSource}
+          onChange={(nextPagination) => {
+            setSelectedRows([]);
+            handlePageChange(nextPagination);
+          }}
+          dataSource={listFailed ? [] : dataSource}
           columns={columns}
         />
       </div>

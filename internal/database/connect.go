@@ -1,56 +1,65 @@
 package database
 
 import (
+	"context"
+	"database/sql"
 	"fmt"
+	"net"
 	"strconv"
+	"strings"
+	"time"
 
 	"hjq-notebook/internal/config"
 
-	_ "github.com/go-sql-driver/mysql"
+	"github.com/go-sql-driver/mysql"
 	"github.com/jmoiron/sqlx"
 )
 
-var (
-	DBConn *sqlx.DB
-)
+var DBConn *sqlx.DB
 
-// ConnectDB connect to db
 func ConnectDB() (string, bool) {
-	var err error
-
-	host := config.Config("DB_HOST")
-	portStr := config.Config("DB_PORT")
-	user := config.Config("DB_USER")
-	password := config.Config("DB_PASSWORD")
-	dbName := config.Config("DB_NAME")
-
-	port, err := strconv.Atoi(portStr)
-	if err != nil {
-		port = 3306
+	host := strings.TrimSpace(config.Config("DB_HOST"))
+	user := strings.TrimSpace(config.Config("DB_USER"))
+	dbName := strings.TrimSpace(config.Config("DB_NAME"))
+	if host == "" || user == "" || dbName == "" {
+		return "数据库配置不完整，请设置 DB_HOST、DB_USER 和 DB_NAME", false
 	}
 
-	connectInfo := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local",
-		user, password, host, port, dbName)
-
-	db, err := sqlx.Open("mysql", connectInfo)
-	if err != nil {
-		panic("failed to connect database")
+	port := strings.TrimSpace(config.Config("DB_PORT"))
+	if port == "" {
+		port = "3306"
 	}
-	//设置数据库最大连接数
-	db.SetConnMaxLifetime(100)
-	// 设置上数据库最大闲置连接数
+	portNumber, err := strconv.Atoi(port)
+	if err != nil || portNumber < 1 || portNumber > 65535 {
+		return "数据库配置错误：DB_PORT 不是有效端口", false
+	}
+
+	cfg := mysql.NewConfig()
+	cfg.User = user
+	cfg.Passwd = config.Config("DB_PASSWORD")
+	cfg.Net = "tcp"
+	cfg.Addr = net.JoinHostPort(host, port)
+	cfg.DBName = dbName
+	cfg.Params = map[string]string{"charset": "utf8mb4"}
+	cfg.ParseTime = true
+	cfg.Loc = time.Local
+
+	connector, err := mysql.NewConnector(cfg)
+	if err != nil {
+		return "数据库连接配置无效", false
+	}
+	db := sqlx.NewDb(sql.OpenDB(connector), "mysql")
+	db.SetConnMaxLifetime(100 * time.Second)
 	db.SetMaxIdleConns(10)
-	// 验证连接
-	if err := db.Ping(); err != nil {
-		fmt.Println("open database fail", err, connectInfo)
-		return "数据库链接失败", false
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := db.PingContext(ctx); err != nil {
+		db.Close()
+		return fmt.Sprintf("数据库连接失败（%s / %s）：%v", cfg.Addr, dbName, err), false
 	}
 
 	DBConn = db
-	fmt.Println("connnect success")
-
-	fmt.Println("Connection Opened to Database")
-
-	// DB.AutoMigrate(&model.Product{}, &model.User{})
-	return "数据库链接成功", true
+	fmt.Printf("数据库连接成功（%s / %s）\n", cfg.Addr, dbName)
+	return "数据库连接成功", true
 }

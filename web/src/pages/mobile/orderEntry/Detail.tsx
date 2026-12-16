@@ -1,4 +1,4 @@
-import { deleteOrder, queryOrderById } from '@/services/order';
+import { deleteOrder, queryOrderById, revokeStockOrder } from '@/services/order';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -34,6 +34,7 @@ const Detail = () => {
   const [failed, setFailed] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const stockOrder = (order?.stockId ?? 0) > 0;
   const { text: toastText, show: showToast } = useToast();
   const { preview, busy: exporting, saving, open: openPreview, close: closePreview, save: saveImage } =
     useImageExport(showToast);
@@ -67,10 +68,10 @@ const Detail = () => {
     if (!order?.id) return;
     setDeleting(true);
     try {
-      await deleteOrder(order.id);
+      await (stockOrder ? revokeStockOrder(order.id) : deleteOrder(order.id));
       navigate('/mobile/orders', { replace: true });
     } catch {
-      showToast('删除失败，请重试');
+      showToast(stockOrder ? '撤销出库失败，请重试' : '删除失败，请重试');
       setDeleting(false);
     }
   };
@@ -173,7 +174,7 @@ const Detail = () => {
       {order ? (
         <div className={styles.dock}>
           <button type="button" className={styles.ghostDanger} onClick={() => setConfirmOpen(true)}>
-            删除
+            {stockOrder ? '撤销出库' : '删除'}
           </button>
           <button type="button" className={styles.primary} onClick={handleCopy}>
             复制为新记录
@@ -185,9 +186,9 @@ const Detail = () => {
 
       <Sheet
         open={confirmOpen}
-        title="删除这条订单？"
-        description="这条订单将被删除，且不可恢复。"
-        confirmText="删除"
+        title={stockOrder ? '撤销这笔出库？' : '删除这条订单？'}
+        description={stockOrder ? '撤销后将恢复对应库存，并删除这条订单。' : '这条订单将被删除，且不可恢复。'}
+        confirmText={stockOrder ? '撤销出库' : '删除'}
         cancelText="取消"
         danger
         loading={deleting}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type SetStateAction } from 'react';
 import { TablePaginationConfig } from 'antd/es/table';
 import { pickBy } from 'lodash-es';
 
@@ -22,6 +22,7 @@ export default <T extends Record<string, any> = Record<string, any>>(props: {
 }) => {
   const { request, conditions, defaultPageSize = 10 } = props;
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [pagination, setPagination] = useState<Pagination>({
     pageSize: defaultPageSize,
     current: 1,
@@ -29,6 +30,7 @@ export default <T extends Record<string, any> = Record<string, any>>(props: {
     showSizeChanger: true,
   });
   const [dataSource, setDataSource] = useState<T[]>([] as T[]);
+  const [resolvedTotal, setResolvedTotal] = useState<{ conditions: typeof conditions; total: number }>();
   const requestSeqRef = useRef(0);
 
   const loadData = async (params?: Record<string, unknown>) => {
@@ -36,6 +38,7 @@ export default <T extends Record<string, any> = Record<string, any>>(props: {
     const requestSeq = requestSeqRef.current + 1;
     requestSeqRef.current = requestSeq;
     setLoading(true);
+    setFailed(false);
 
     try {
       const result = (await request({
@@ -49,12 +52,14 @@ export default <T extends Record<string, any> = Record<string, any>>(props: {
       }
 
       setDataSource(Array.isArray(result.content) ? result.content : []);
+      if (typeof result.total === 'number') setResolvedTotal({ conditions, total: result.total });
       setPagination((val) => ({
         ...val,
         total: typeof result.total === 'number' ? result.total : (val.total ?? 0),
       }));
     } catch {
-      // Errors are surfaced by the global request interceptor. Keep the last table data intact.
+      // Keep the last table data for callers that allow stale rows after an error.
+      if (requestSeq === requestSeqRef.current) setFailed(true);
     } finally {
       if (requestSeq === requestSeqRef.current) {
         setLoading(false);
@@ -73,17 +78,22 @@ export default <T extends Record<string, any> = Record<string, any>>(props: {
     }
   };
 
-  const handlePageChange = (newPagination: any) => {
+  const handlePageChange = (newPagination: SetStateAction<Pagination>) => {
     setPagination(newPagination);
   };
 
   useEffect(() => {
     loadData();
+    return () => {
+      requestSeqRef.current += 1;
+    };
   }, [pagination.current, pagination.pageSize, conditions]);
 
   return {
     dataSource,
     loading,
+    failed,
+    filteredTotal: resolvedTotal?.conditions === conditions ? resolvedTotal.total : undefined,
     searchForm,
     pagination,
     handlePageChange,

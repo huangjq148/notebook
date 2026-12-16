@@ -980,7 +980,7 @@ export default (props: Props) => {
               商品行数 <strong>{totals.count}</strong>
             </span>
             <span>
-              总金额 <strong>¥{totals.sales.toFixed(2)}</strong>
+              商品销售额 <strong>¥{totals.sales.toFixed(2)}</strong>
             </span>
             <span>
               总利润{' '}

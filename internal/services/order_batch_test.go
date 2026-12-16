@@ -205,7 +205,7 @@ func TestBatchRejectsChangedPayloadForSameRequest(t *testing.T) {
 	orders := validBatchOrders()
 	orders[0].Number = "3"
 	_, err := CreateOrdersBatch(context.Background(), batchTestDB(t, steps), "7", testBatchID, orders)
-	if !errors.Is(err, ErrBatchConflict) {
+	if !errors.Is(err, ErrOrderSubmissionConflict) {
 		t.Fatalf("expected conflict, got %v", err)
 	}
 }
