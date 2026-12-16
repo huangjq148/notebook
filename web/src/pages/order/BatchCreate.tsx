@@ -20,6 +20,7 @@ import { useVoiceRecognition } from './useVoiceRecognition';
 import { batchTotals, isEmptyProduct, productError, rowAmounts } from './batchOrder';
 
 const STORAGE_KEY = 'batch_order_form_draft';
+const ENABLE_VOICE_INPUT = false;
 
 type Props = {
   id?: number;
@@ -541,24 +542,26 @@ const EditTable = (props: {
       >
         <ProductList onRowSelect={handleProductSelect} />
       </Modal>
-      <div className={styles.voiceToolbar}>
-        <Button
-          icon={listening ? <StopOutlined /> : <AudioOutlined />}
-          type={listening ? 'primary' : 'default'}
-          danger={listening}
-          disabled={!productsReady}
-          aria-pressed={listening}
-          onClick={() => {
-            if (!listening) focusField(activeFieldRef.current);
-            toggle();
-          }}
-        >
-          {listening ? '停止语音' : '语音录入'}
-        </Button>
-        <span>说“姓名 / 产品名 / 进价 / 售价 / 数量 / 其他费用”切换输入，说“上一行”切换，说“新增”添加下一行</span>
-      </div>
+      {ENABLE_VOICE_INPUT && (
+        <div className={styles.voiceToolbar}>
+          <Button
+            icon={listening ? <StopOutlined /> : <AudioOutlined />}
+            type={listening ? 'primary' : 'default'}
+            danger={listening}
+            disabled={!productsReady}
+            aria-pressed={listening}
+            onClick={() => {
+              if (!listening) focusField(activeFieldRef.current);
+              toggle();
+            }}
+          >
+            {listening ? '停止语音' : '语音录入'}
+          </Button>
+          <span>说“姓名 / 产品名 / 进价 / 售价 / 数量 / 其他费用”切换输入，说“上一行”切换，说“新增”添加下一行</span>
+        </div>
+      )}
       <div className={styles.voiceStatus} aria-live="polite">
-        {listening && <span>正在聆听{transcript ? `：${transcript}` : '…'}</span>}
+        {ENABLE_VOICE_INPUT && listening && <span>正在聆听{transcript ? `：${transcript}` : '…'}</span>}
         {voiceHint && <span>{voiceHint}</span>}
       </div>
       <Table<OrderProductInfo>
