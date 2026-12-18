@@ -1,35 +1,40 @@
-# yaml 配置
-version: '3'
 services:
-  mysql:
-    image: mysql:8
-    container_name: mysql_container
+  postgres:
+    image: postgres:16
     environment:
-      # 凭据只从环境变量/项目根目录 .env 读取，禁止提交明文密码
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请设置 MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: notebook
-      MYSQL_USER: huangjq
-      MYSQL_PASSWORD: ${DB_PASSWORD:?请设置 DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME:-notebook}
+      POSTGRES_USER: ${DB_USER:-huangjq}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?请设置 DB_PASSWORD}
     ports:
-      - "3306:3306"
-    # volumes:
-    #   - /path/to/mysql/data:/var/lib/mysql
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
-  # 前后端一体化服务：构建同一个镜像，Go 服务同时托管前端与 API
   app:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: notebook_app
     depends_on:
-      - mysql
-    # 从 .env 读取默认配置（DB、SMTP 等）
+      postgres:
+        condition: service_healthy
     env_file:
       - .env
     environment:
-      # 容器内通过服务名访问 mysql，覆盖 .env 中的 DB_HOST
-      DB_HOST: mysql
-      DB_PORT: "3306"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: ${DB_NAME:-notebook}
+      DB_USER: ${DB_USER:-huangjq}
+      DB_PASSWORD: ${DB_PASSWORD:?请设置 DB_PASSWORD}
+      DB_SSLMODE: disable
     ports:
       - "3000:3000"
     restart: unless-stopped
+
+volumes:
+  postgres_data:

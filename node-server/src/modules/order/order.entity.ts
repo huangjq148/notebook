@@ -1,4 +1,4 @@
-import { AuditableEntity } from 'src/common/auditable/auditable.entity';
+import { AuditableEntity } from '../../common/auditable/auditable.entity';
 import { Column, Entity } from 'typeorm';
 
 @Entity('t_order')
@@ -21,7 +21,17 @@ export class Order extends AuditableEntity {
   @Column({ length: 20, nullable: true, default: '0' })
   sellPrice: string;
 
-  @Column({ nullable: false })
+  @Column({
+    type: 'varchar',
+    length: 20,
+    nullable: true,
+    transformer: {
+      to: (value: number | null | undefined) =>
+        value == null ? value : String(value),
+      from: (value: string | null) =>
+        value == null ? value : Number.parseFloat(value),
+    },
+  })
   number: number;
 
   @Column({ length: 255, nullable: true })

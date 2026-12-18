@@ -5,13 +5,13 @@ export class Product {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column({ length: 255, nullable: true })
+  @Column({ length: 25, nullable: true })
   name: string;
 
-  @Column({ length: 255, nullable: true })
+  @Column({ length: 20, nullable: true })
   buyPrice: string;
 
-  @Column({ length: 255, nullable: true })
+  @Column({ length: 20, nullable: true })
   sellPrice: string;
 
   @Column({ nullable: true })

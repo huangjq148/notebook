@@ -65,7 +65,7 @@ func TestBatchValidation(t *testing.T) {
 }
 
 // A small scripted SQL driver verifies transaction boundaries and that retries
-// do not execute order inserts. It does not replace an InnoDB integration test.
+// do not execute order inserts. It does not replace an PostgreSQL integration test.
 type batchSQLStep struct {
 	kind, query string
 	values      [][]driver.Value
@@ -78,10 +78,12 @@ type batchSQLDriver struct {
 }
 type batchSQLConn struct {
 	script *batchSQLDriver
-	lastID int64
 }
 type batchSQLTx struct{ script *batchSQLDriver }
-type batchSQLRows struct{ values [][]driver.Value }
+type batchSQLRows struct {
+	columns []string
+	values  [][]driver.Value
+}
 
 var batchDriverNumber int64
 
@@ -101,7 +103,7 @@ func (s *batchSQLDriver) next(kind, query string, args []driver.NamedValue) batc
 	return step
 }
 func (s *batchSQLDriver) Open(string) (driver.Conn, error) {
-	return &batchSQLConn{script: s, lastID: 100}, nil
+	return &batchSQLConn{script: s}, nil
 }
 func (c *batchSQLConn) Prepare(string) (driver.Stmt, error) {
 	return nil, errors.New("unexpected Prepare")
@@ -113,24 +115,19 @@ func (c *batchSQLConn) Begin() (driver.Tx, error) {
 }
 func (c *batchSQLConn) ExecContext(_ context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
 	step := c.script.next("exec", q, args)
-	if strings.Contains(q, "INSERT INTO t_order\n") {
-		c.lastID++
-	}
-	return batchSQLResult{id: c.lastID}, step.err
+	return driver.RowsAffected(1), step.err
 }
-
-// RowsAffected has no LastInsertId, so use a result that supports generated IDs.
-type batchSQLResult struct{ id int64 }
-
-func (r batchSQLResult) LastInsertId() (int64, error) { return r.id, nil }
-func (batchSQLResult) RowsAffected() (int64, error)   { return 1, nil }
 func (c *batchSQLConn) QueryContext(_ context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
 	step := c.script.next("query", q, args)
-	return &batchSQLRows{step.values}, step.err
+	columns := []string{"payloadhash", "orderids"}
+	if strings.Contains(q, "RETURNING id") {
+		columns = []string{"id"}
+	}
+	return &batchSQLRows{columns, step.values}, step.err
 }
 func (t *batchSQLTx) Commit() error       { return t.script.next("commit", "", nil).err }
 func (t *batchSQLTx) Rollback() error     { return t.script.next("rollback", "", nil).err }
-func (r *batchSQLRows) Columns() []string { return []string{"payloadHash", "orderIds"} }
+func (r *batchSQLRows) Columns() []string { return r.columns }
 func (r *batchSQLRows) Close() error      { return nil }
 func (r *batchSQLRows) Next(dest []driver.Value) error {
 	if len(r.values) == 0 {
@@ -150,7 +147,7 @@ func batchTestDB(t *testing.T, steps []batchSQLStep) *sqlx.DB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	db := sqlx.NewDb(raw, "mysql")
+	db := sqlx.NewDb(raw, "pgx")
 	t.Cleanup(func() {
 		db.Close()
 		if len(script.steps) > 0 {
@@ -176,7 +173,7 @@ func TestBatchCommitsOrdersAndReceiptTogether(t *testing.T) {
 			t.Fatal("receipt not scoped to current user/request")
 		}
 	}
-	steps = append(steps, batchSQLStep{kind: "exec", query: "INSERT INTO t_order\n"}, batchSQLStep{kind: "exec", query: "INSERT INTO t_order\n"}, batchSQLStep{kind: "exec", query: "UPDATE t_order_batch", check: func(args []driver.NamedValue) {
+	steps = append(steps, batchSQLStep{kind: "query", query: "INSERT INTO t_order\n", values: [][]driver.Value{{int64(101)}}}, batchSQLStep{kind: "query", query: "INSERT INTO t_order\n", values: [][]driver.Value{{int64(102)}}}, batchSQLStep{kind: "exec", query: "UPDATE t_order_batch", check: func(args []driver.NamedValue) {
 		if args[0].Value != "[101,102]" {
 			t.Fatalf("unexpected receipt %v", args[0].Value)
 		}
@@ -187,7 +184,7 @@ func TestBatchCommitsOrdersAndReceiptTogether(t *testing.T) {
 	}
 }
 func TestBatchInsertFailureRollsBack(t *testing.T) {
-	steps := append(claimBatchSteps(""), batchSQLStep{kind: "exec", query: "INSERT INTO t_order\n"}, batchSQLStep{kind: "exec", query: "INSERT INTO t_order\n", err: errors.New("second insert failed")}, batchSQLStep{kind: "rollback"})
+	steps := append(claimBatchSteps(""), batchSQLStep{kind: "query", query: "INSERT INTO t_order\n", values: [][]driver.Value{{int64(101)}}}, batchSQLStep{kind: "query", query: "INSERT INTO t_order\n", err: errors.New("second insert failed")}, batchSQLStep{kind: "rollback"})
 	result, err := CreateOrdersBatch(context.Background(), batchTestDB(t, steps), "7", testBatchID, validBatchOrders())
 	if err == nil || len(result.OrderIDs) != 0 {
 		t.Fatalf("expected full failure: %+v %v", result, err)
@@ -212,8 +209,8 @@ func TestBatchRejectsChangedPayloadForSameRequest(t *testing.T) {
 
 func TestBatchReceiptWriteFailureRollsBackOrders(t *testing.T) {
 	steps := append(claimBatchSteps(""),
-		batchSQLStep{kind: "exec", query: "INSERT INTO t_order\n"},
-		batchSQLStep{kind: "exec", query: "INSERT INTO t_order\n"},
+		batchSQLStep{kind: "query", query: "INSERT INTO t_order\n", values: [][]driver.Value{{int64(102)}}},
+		batchSQLStep{kind: "query", query: "INSERT INTO t_order\n", values: [][]driver.Value{{int64(101)}}},
 		batchSQLStep{kind: "exec", query: "UPDATE t_order_batch", err: errors.New("receipt write failed")},
 		batchSQLStep{kind: "rollback"})
 	result, err := CreateOrdersBatch(context.Background(), batchTestDB(t, steps), "7", testBatchID, validBatchOrders())
@@ -224,8 +221,8 @@ func TestBatchReceiptWriteFailureRollsBackOrders(t *testing.T) {
 
 func TestBatchCommitErrorDoesNotReportSuccess(t *testing.T) {
 	steps := append(claimBatchSteps(""),
-		batchSQLStep{kind: "exec", query: "INSERT INTO t_order\n"},
-		batchSQLStep{kind: "exec", query: "INSERT INTO t_order\n"},
+		batchSQLStep{kind: "query", query: "INSERT INTO t_order\n", values: [][]driver.Value{{int64(102)}}},
+		batchSQLStep{kind: "query", query: "INSERT INTO t_order\n", values: [][]driver.Value{{int64(101)}}},
 		batchSQLStep{kind: "exec", query: "UPDATE t_order_batch"},
 		batchSQLStep{kind: "commit", err: errors.New("connection lost during commit")})
 	result, err := CreateOrdersBatch(context.Background(), batchTestDB(t, steps), "7", testBatchID, validBatchOrders())

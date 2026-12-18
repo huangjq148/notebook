@@ -19,17 +19,17 @@ export class ContactService {
   }): Promise<[Contact[], number]> {
     const queryBuilder = this.contactRepository.createQueryBuilder('contact');
     if (query.realname) {
-      queryBuilder.andWhere('contact.realname LIKE :realname', {
+      queryBuilder.andWhere('contact.realname ILIKE :realname', {
         realname: `%${query.realname}%`,
       });
     }
     if (query.phone) {
-      queryBuilder.andWhere('contact.phone LIKE :phone', {
+      queryBuilder.andWhere('contact.phone ILIKE :phone', {
         phone: `%${query.phone}%`,
       });
     }
     if (query.address) {
-      queryBuilder.andWhere('contact.address LIKE :address', {
+      queryBuilder.andWhere('contact.address ILIKE :address', {
         address: `%${query.address}%`,
       });
     }

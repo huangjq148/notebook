@@ -18,7 +18,7 @@ func SearchContact(c *fiber.Ctx) error {
 	userId := utils.GetUserId(c)
 	queryResult := []model.Contact{}
 
-	e := db.Select(&queryResult, "select * from t_contact where createUser=? and realname like ?", userId, "%"+name+"%")
+	e := db.Select(&queryResult, database.Bind("SELECT "+database.ContactColumns+" FROM t_contact where createUser=? and realname ilike ?"), userId, "%"+name+"%")
 
 	if e != nil {
 		fmt.Println("err=", e)
@@ -37,7 +37,8 @@ func CreateContact(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"status": "error", "message": "参数格式错误", "data": err})
 	}
 
-	result, e := db.Exec("insert into t_contact(realname, phone, address,createTime,createUser) values(?,?,?,?,?)",
+	var id int64
+	e := db.Get(&id, database.Bind("insert into t_contact(realname, phone, address,createTime,createUser) values(?,?,?,?,?) RETURNING id"),
 		contact.Name, contact.Phone, contact.Address, time.Now().Format("2006-01-02"), userId)
 
 	if e != nil {
@@ -47,11 +48,9 @@ func CreateContact(c *fiber.Ctx) error {
 
 	// 操作日志：新增只记改后数据；能拿到自增主键就把它作为目标 ID
 	oplog.SetSnapshot(c, nil, contact)
-	if id, e := result.LastInsertId(); e == nil {
-		oplog.SetTargetID(c, id)
-	}
+	oplog.SetTargetID(c, id)
 
-	return c.JSON(fiber.Map{"status": "success", "message": "保存成功", "data": result})
+	return c.JSON(fiber.Map{"status": "success", "message": "保存成功", "data": fiber.Map{"id": id}})
 }
 
 type ContactQuery struct {
@@ -59,23 +58,23 @@ type ContactQuery struct {
 	Name       string  `db:"realname" json:"name" form:"name;required"`
 	Phone      string  `db:"phone" json:"phone" `
 	Address    string  `db:"address" json:"address" form:"address"`
-	CreateUser *string `db:"createUser" json:"createUser"`
-	UpdateUser *string `db:"updateUser" json:"updateUser"`
-	CreateTime *string `db:"createTime" json:"createTime"`
-	UpdateTime *string `db:"updateTime" json:"updateTime"`
+	CreateUser *string `db:"createuser" json:"createUser"`
+	UpdateUser *string `db:"updateuser" json:"updateUser"`
+	CreateTime *string `db:"createtime" json:"createTime"`
+	UpdateTime *string `db:"updatetime" json:"updateTime"`
 }
 
 func QueryContactList(c *fiber.Ctx) error {
 	type ContactQueryCondition struct {
 		Table   string `table:"t_contact"`
-		Name    string `db:"name" json:"name" op:"like"`
+		Name    string `db:"realname" json:"name" op:"like"`
 		Address string `db:"address" json:"address" op:"like"`
 		Phone   string `db:"phone" json:"phone" op:"like"`
 	}
 
 	var queryResult []model.Contact
 
-	result, e := database.QueryPage(c, &queryResult, ContactQueryCondition{})
+	result, e := database.QueryPage(c, &queryResult, database.ContactColumns, ContactQueryCondition{})
 
 	if e != nil {
 		return c.JSON(response.Error(e.Error()))
@@ -91,11 +90,11 @@ func DeleteContact(c *fiber.Ctx) error {
 
 	// 操作日志：删除前保留旧联系人
 	var before model.Contact
-	if e := db.Get(&before, "select * from t_contact where id=?", id); e == nil {
+	if e := db.Get(&before, database.Bind("SELECT "+database.ContactColumns+" FROM t_contact where id=?"), id); e == nil {
 		oplog.SetSnapshot(c, before, nil)
 	}
 
-	result, e := db.Exec("delete from t_contact where 1=1 and createUser=? and id=?", userId, id)
+	result, e := db.Exec(database.Bind("delete from t_contact where 1=1 and createUser=? and id=?"), userId, id)
 
 	if e != nil {
 		fmt.Println("err=", e)
@@ -111,7 +110,7 @@ func GetContactById(c *fiber.Ctx) error {
 	userId := utils.GetUserId(c)
 	var contact model.Contact
 
-	e := db.Get(&contact, "select * from t_contact where 1=1 and createUser=? and id=?", userId, id)
+	e := db.Get(&contact, database.Bind("SELECT "+database.ContactColumns+" FROM t_contact where 1=1 and createUser=? and id=?"), userId, id)
 
 	if e != nil {
 		fmt.Println("err=", e)
@@ -131,13 +130,13 @@ func UpdateContact(c *fiber.Ctx) error {
 
 	// 操作日志：更新前取旧记录，和请求体形成改前/改后对照
 	var before model.Contact
-	if e := db.Get(&before, "select * from t_contact where id=?", contact.Id); e == nil {
+	if e := db.Get(&before, database.Bind("SELECT "+database.ContactColumns+" FROM t_contact where id=?"), contact.Id); e == nil {
 		oplog.SetSnapshot(c, before, contact)
 	} else {
 		oplog.SetSnapshot(c, nil, contact)
 	}
 
-	result, e := db.Exec("update t_contact set realname=?, phone=?, address=? where id=?", contact.Name, contact.Phone, contact.Address, contact.Id)
+	result, e := db.Exec(database.Bind("update t_contact set realname=?, phone=?, address=? where id=?"), contact.Name, contact.Phone, contact.Address, contact.Id)
 
 	if e != nil {
 		fmt.Println("err=", e)

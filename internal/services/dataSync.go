@@ -23,7 +23,7 @@ func BuildExportCSV() ([]byte, error) {
 	var lines [][]string
 
 	var products []model.Product
-	if err := db.Select(&products, "select * from t_product order by id"); err != nil {
+	if err := db.Select(&products, "SELECT "+database.ProductColumns+" FROM t_product order by id"); err != nil {
 		return nil, fmt.Errorf("导出商品数据失败: %w", err)
 	}
 	for _, item := range products {
@@ -31,7 +31,7 @@ func BuildExportCSV() ([]byte, error) {
 	}
 
 	var stocks []model.Stock
-	if err := db.Select(&stocks, "select * from t_stock order by id"); err != nil {
+	if err := db.Select(&stocks, "SELECT "+database.StockColumns+" FROM t_stock order by id"); err != nil {
 		return nil, fmt.Errorf("导出库存数据失败: %w", err)
 	}
 	for _, item := range stocks {
@@ -39,7 +39,7 @@ func BuildExportCSV() ([]byte, error) {
 	}
 
 	var contacts []model.Contact
-	if err := db.Select(&contacts, "select * from t_contact order by id"); err != nil {
+	if err := db.Select(&contacts, "SELECT "+database.ContactColumns+" FROM t_contact order by id"); err != nil {
 		return nil, fmt.Errorf("导出联系人数据失败: %w", err)
 	}
 	for _, item := range contacts {
@@ -47,7 +47,7 @@ func BuildExportCSV() ([]byte, error) {
 	}
 
 	var orders []model.Order
-	if err := db.Select(&orders, "select * from t_order order by id"); err != nil {
+	if err := db.Select(&orders, "SELECT "+database.OrderColumns+" FROM t_order order by id"); err != nil {
 		return nil, fmt.Errorf("导出订单数据失败: %w", err)
 	}
 	for _, item := range orders {

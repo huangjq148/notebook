@@ -1,10 +1,10 @@
 package model
 
 type CreateInfo struct {
-	CreateUser int     `db:"createUser" json:"createUser"`
-	UpdateUser *int    `db:"updateUser" json:"updateUser"`
-	CreateTime *string `db:"createTime" json:"createTime"`
-	UpdateTime *string `db:"updateTime" json:"updateTime"`
+	CreateUser int     `db:"createuser" json:"createUser"`
+	UpdateUser *int    `db:"updateuser" json:"updateUser"`
+	CreateTime *string `db:"createtime" json:"createTime"`
+	UpdateTime *string `db:"updatetime" json:"updateTime"`
 }
 
 type Order struct {
@@ -13,14 +13,14 @@ type Order struct {
 	Contact   string  `db:"contact" json:"contact"`
 	Phone     *string `db:"phone" json:"phone"`
 	Address   *string `db:"address" json:"address"`
-	BuyPrice  string  `db:"buyPrice" json:"buyPrice"`
-	SellPrice string  `db:"sellPrice" json:"sellPrice"`
+	BuyPrice  string  `db:"buyprice" json:"buyPrice"`
+	SellPrice string  `db:"sellprice" json:"sellPrice"`
 	Number    string  `db:"number" json:"number"`
-	OtherCost *string `db:"otherCost" json:"otherCost"`
+	OtherCost *string `db:"othercost" json:"otherCost"`
 	Remark    *string `db:"remark" json:"remark"`
 	Status    string  `db:"status" json:"status"`
-	StockId   int     `db:"stockId" json:"stockId"`
-	OrderTime string  `db:"orderTime" json:"orderTime"`
+	StockId   int     `db:"stockid" json:"stockId"`
+	OrderTime string  `db:"ordertime" json:"orderTime"`
 	*CreateInfo
 }
 
@@ -38,9 +38,9 @@ type Product struct {
 	// 对应 name 表字段
 	Name string `db:"name" json:"name"`
 	// 进价
-	BuyPrice string `db:"buyPrice" json:"buyPrice"`
+	BuyPrice string `db:"buyprice" json:"buyPrice"`
 	// 售价
-	SellPrice string `db:"sellPrice" json:"sellPrice"`
+	SellPrice string `db:"sellprice" json:"sellPrice"`
 	*CreateInfo
 }
 
@@ -50,9 +50,9 @@ type Stock struct {
 	// 对应 name 表字段
 	Name string `db:"name" json:"name"`
 	// 进价
-	BuyPrice string `db:"buyPrice" json:"buyPrice"`
+	BuyPrice string `db:"buyprice" json:"buyPrice"`
 	// 售价
-	SellPrice string `db:"sellPrice" json:"sellPrice"`
+	SellPrice string `db:"sellprice" json:"sellPrice"`
 	// 库存数量
 	Number string `db:"number" json:"number"`
 	*CreateInfo
@@ -78,7 +78,7 @@ type Account struct {
 	// 对应age表字段
 	Password string `db:"password" json:"password"`
 	// 对应rmb表字段
-	UserId string `db:"userId" json:"userId"`
+	UserId string `db:"userid" json:"userId"`
 	*CreateInfo
 }
 
@@ -94,9 +94,9 @@ type Alarm struct {
 	// 备注
 	Description string `db:"description" json:"description"`
 	// 是否重复
-	IsRepeat string `db:"isRepeat" json:"isRepeat"`
+	IsRepeat string `db:"isrepeat" json:"isRepeat"`
 	// 是否启用
-	IsEnable string `db:"isEnable" json:"isEnable"`
+	IsEnable string `db:"isenable" json:"isEnable"`
 	*CreateInfo
 }
 
@@ -110,7 +110,7 @@ type StudentWork struct {
 type Calculator struct {
 	Id          int    `db:"id" json:"id"`
 	Operations  string `db:"operations" json:"operations"`
-	AnswerRange int    `db:"answerRange" json:"answerRange"`
+	AnswerRange int    `db:"answerrange" json:"answerRange"`
 	Count       int    `db:"count" json:"count"`
 	Content     string `db:"content" json:"content"`
 	*CreateInfo
@@ -120,16 +120,16 @@ type Calculator struct {
 type DataSyncConfig struct {
 	Id int `db:"id" json:"id"`
 	// 是否开启每日定时发送，"1" 开启 / "0" 关闭
-	IsEnable string `db:"isEnable" json:"isEnable"`
+	IsEnable string `db:"isenable" json:"isEnable"`
 	// 发件邮箱完整地址
-	MailUsername string `db:"mailUsername" json:"mailUsername"`
+	MailUsername string `db:"mailusername" json:"mailUsername"`
 	// QQ 邮箱 SMTP 授权码
-	MailAuthCode string `db:"mailAuthCode" json:"mailAuthCode"`
-	MailFrom     string `db:"mailFrom" json:"mailFrom"`
-	MailTo       string `db:"mailTo" json:"mailTo"`
-	MailHost     string `db:"mailHost" json:"mailHost"`
-	MailPort     string `db:"mailPort" json:"mailPort"`
+	MailAuthCode string `db:"mailauthcode" json:"mailAuthCode"`
+	MailFrom     string `db:"mailfrom" json:"mailFrom"`
+	MailTo       string `db:"mailto" json:"mailTo"`
+	MailHost     string `db:"mailhost" json:"mailHost"`
+	MailPort     string `db:"mailport" json:"mailPort"`
 	// 每天发送的小时（0-23）
-	SendHour   int    `db:"sendHour" json:"sendHour"`
-	UpdateTime string `db:"updateTime" json:"updateTime"`
+	SendHour   int    `db:"sendhour" json:"sendHour"`
+	UpdateTime string `db:"updatetime" json:"updateTime"`
 }

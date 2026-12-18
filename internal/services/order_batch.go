@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jmoiron/sqlx"
+	"hjq-notebook/internal/database"
 	"hjq-notebook/internal/utils"
 )
 
@@ -86,7 +87,7 @@ func validateBatch(requestID string, orders []BatchOrder) error {
 	return nil
 }
 
-// CreateOrdersBatch serializes identical request IDs through an InnoDB unique
+// CreateOrdersBatch serializes identical request IDs through a PostgreSQL unique
 // key lock. The receipt and every order commit together, including on retry after
 // an ambiguous network/commit error. Different users have independent keys.
 func CreateOrdersBatch(ctx context.Context, db *sqlx.DB, userID, requestID string, orders []BatchOrder) (BatchOrderResult, error) {
@@ -114,13 +115,10 @@ func CreateOrdersBatch(ctx context.Context, db *sqlx.DB, userID, requestID strin
 	}
 	result.OrderIDs = make([]int64, 0, len(orders))
 	for _, order := range orders {
-		inserted, err := tx.ExecContext(ctx, `INSERT INTO t_order
+		var id int64
+		err := tx.GetContext(ctx, &id, database.Bind(`INSERT INTO t_order
  (name,contact,phone,address,buyPrice,sellPrice,number,otherCost,remark,orderTime,status,stockId,createUser,createTime)
- VALUES (?,?,?,?,?,?,?,?,?,?,'1',0,?,?)`, order.Name, order.Contact, order.Phone, order.Address, order.BuyPrice, order.SellPrice, order.Number, order.OtherCost, order.Remark, order.OrderTime, userID, utils.GetNow())
-		if err != nil {
-			return BatchOrderResult{}, err
-		}
-		id, err := inserted.LastInsertId()
+ VALUES (?,?,?,?,?,?,?,?,?,?,'1',0,?,?) RETURNING id`), order.Name, order.Contact, order.Phone, order.Address, order.BuyPrice, order.SellPrice, order.Number, order.OtherCost, order.Remark, order.OrderTime, userID, utils.GetNow())
 		if err != nil {
 			return BatchOrderResult{}, err
 		}

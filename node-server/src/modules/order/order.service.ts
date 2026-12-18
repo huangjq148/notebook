@@ -1,6 +1,6 @@
 import { Inject, Injectable, Scope } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Between, Like } from 'typeorm';
+import { Repository, Between, ILike } from 'typeorm';
 import { Contact } from '../contact/contact.entity';
 import { Product } from '../product/product.entity';
 import { Stock } from '../stock/stock.entity';
@@ -39,10 +39,10 @@ export class OrderService {
   getQueryParams = (queryParams) => {
     const params: Record<string, any> = {};
     if (queryParams.name) {
-      params.name = Like(`%${queryParams.name}%`);
+      params.name = ILike(`%${queryParams.name}%`);
     }
     if (queryParams.contact) {
-      params.contact = Like(`%${queryParams.contact}%`);
+      params.contact = ILike(`%${queryParams.contact}%`);
     }
     if (queryParams.startCreateDate && queryParams.endCreateDate) {
       params.orderTime = Between(
@@ -57,10 +57,10 @@ export class OrderService {
     const result = (await this.orderRepository
       .createQueryBuilder('t')
       .select([
-        'IFNULL(SUM(t.buyPrice * t.number), 0) AS buyMoney',
-        'IFNULL(SUM(t.sellPrice * t.number), 0) AS sellMoney',
-        'IFNULL(SUM(t.number), 0) AS number',
-        'IFNULL(SUM(t.otherCost), 0) AS otherCost',
+        'COALESCE(SUM(notebook_number(t.buyPrice) * notebook_number(t.number)), 0) AS "buyMoney"',
+        'COALESCE(SUM(notebook_number(t.sellPrice) * notebook_number(t.number)), 0) AS "sellMoney"',
+        'COALESCE(SUM(notebook_number(t.number)), 0) AS number',
+        'COALESCE(SUM(notebook_number(t.otherCost)), 0) AS "otherCost"',
       ])
       .where(this.getQueryParams(params))
       .getRawOne<OrderStats>()) || {

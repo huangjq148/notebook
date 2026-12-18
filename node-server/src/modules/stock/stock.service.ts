@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Like, Repository } from 'typeorm';
+import { ILike, Repository } from 'typeorm';
 import { Stock, StockStatus } from './stock.entity';
 
 @Injectable()
@@ -14,15 +14,18 @@ export class StockService {
     const result = (await this.stockRepository
       .createQueryBuilder('t')
       .select([
-        'IFNULL(SUM(t.buyPrice * t.number), 0) AS buyMoney',
-        'IFNULL(SUM(t.sellPrice * t.number), 0) AS sellMoney',
+        'COALESCE(SUM(notebook_number(t.buyPrice) * t.number), 0) AS "buyMoney"',
+        'COALESCE(SUM(notebook_number(t.sellPrice) * t.number), 0) AS "sellMoney"',
       ])
-      .where({ name: Like(`%${query.name ?? ''}%`) })
-      .getRawOne<StockStatus>()) || {
+      .where({ name: ILike(`%${query.name ?? ''}%`) })
+      .getRawOne<Record<keyof StockStatus, string>>()) || {
       buyMoney: 0,
       sellMoney: 0,
     };
-    return result;
+    return {
+      buyMoney: Number(result.buyMoney),
+      sellMoney: Number(result.sellMoney),
+    };
   }
 
   async queryPage(query: {
@@ -31,7 +34,7 @@ export class StockService {
     pageSize: number;
   }): Promise<[Stock[], number]> {
     const queryResult = await this.stockRepository.findAndCount({
-      where: { name: Like(`%${query.name ?? ''}%`) },
+      where: { name: ILike(`%${query.name ?? ''}%`) },
       skip: (query.current - 1) * query.pageSize,
       take: query.pageSize,
     });

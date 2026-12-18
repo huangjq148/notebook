@@ -47,7 +47,7 @@ func CleanupOperationLogs() (int64, error) {
 	}
 
 	cutoff := time.Now().AddDate(0, 0, -days).Format("2006-01-02 15:04:05")
-	result, err := database.DBConn.Exec("delete from t_operation_log where createTime is not null and createTime < ?", cutoff)
+	result, err := database.DBConn.Exec(database.Bind("delete from t_operation_log where createTime is not null and createTime < ?"), cutoff)
 	if err != nil {
 		return 0, err
 	}

@@ -39,7 +39,7 @@ func TransferData(c *fiber.Ctx) error {
 	}
 
 	for _, id := range dataTransfer.DataIds {
-		_, err := db.Exec("update "+tableName+" set createUser=? where id = ? and createUser = ?", dataTransfer.UserId, id, userId)
+		_, err := db.Exec(database.Bind("update "+tableName+" set createUser=? where id = ? and createUser = ?"), dataTransfer.UserId, id, userId)
 		if err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"status": "error", "message": "参数格式错误", "data": err})
 		}

@@ -1,8 +1,10 @@
 package database
 
 import (
+	"errors"
 	"log"
-	"strings"
+
+	"github.com/jackc/pgconn"
 	"sync/atomic"
 )
 
@@ -48,15 +50,10 @@ func MarkRoleColumnMissing() {
 	atomic.StoreInt32(&roleColumnReady, 0)
 }
 
-// IsUnknownColumnError 判断是否是 MySQL 1054 Unknown column 错误。
-//
-// 不直接依赖驱动类型（go-sql-driver 只是间接依赖），用错误文本判断即可。
+// IsUnknownColumnError reports PostgreSQL's undefined_column error.
 func IsUnknownColumnError(err error) bool {
-	if err == nil {
-		return false
-	}
-	msg := err.Error()
-	return strings.Contains(msg, "1054") || strings.Contains(strings.ToLower(msg), "unknown column")
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "42703"
 }
 
 func detectRoleColumn() bool {
@@ -67,7 +64,7 @@ func detectRoleColumn() bool {
 	var count int
 	err := DBConn.Get(&count,
 		"select count(*) from information_schema.columns "+
-			"where table_schema=database() and table_name='t_user_account' and column_name='roles'")
+			"where table_schema=current_schema() and table_name='t_user_account' and column_name='roles'")
 	if err != nil {
 		log.Println("[warn] [角色] 探测 t_user_account.roles 失败，按「不存在」处理:", err)
 		return false

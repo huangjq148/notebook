@@ -14,12 +14,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-const orderColumns = `id, COALESCE(name,'') AS name, COALESCE(contact,'') AS contact, phone, address,
-	COALESCE(buyPrice,'') AS buyPrice, COALESCE(sellPrice,'') AS sellPrice, COALESCE(number,'') AS number,
-	otherCost, remark, COALESCE(status,'') AS status, COALESCE(stockId,0) AS stockId,
-	COALESCE(orderTime,'') AS orderTime, createUser, updateUser, createTime, updateTime`
-
-const orderSnapshotSQL = "SELECT " + orderColumns + " FROM t_order WHERE id=? AND createUser=?"
+const orderSnapshotSQL = "SELECT " + database.OrderColumns + " FROM t_order WHERE id=? AND createUser=?"
 
 func orderSearchCondition(c *fiber.Ctx, userID string) (string, []interface{}) {
 	conditions := []string{"createUser=?"}
@@ -29,8 +24,8 @@ func orderSearchCondition(c *fiber.Ctx, userID string) (string, []interface{}) {
 		query, condition string
 		contains         bool
 	}{
-		{"name", "name LIKE ?", true},
-		{"contact", "contact LIKE ?", true},
+		{"name", "name ILIKE ?", true},
+		{"contact", "contact ILIKE ?", true},
 		{"startCreateDate", "orderTime >= ?", false},
 		{"endCreateDate", "orderTime <= ?", false},
 		{"status", "status = ?", false},
@@ -46,7 +41,7 @@ func orderSearchCondition(c *fiber.Ctx, userID string) (string, []interface{}) {
 
 	if keyword := strings.TrimSpace(c.Query("keyword")); keyword != "" {
 		like := "%" + keyword + "%"
-		conditions = append(conditions, "(name LIKE ? OR contact LIKE ?)")
+		conditions = append(conditions, "(name ILIKE ? OR contact ILIKE ?)")
 		args = append(args, like, like)
 	}
 
@@ -54,13 +49,13 @@ func orderSearchCondition(c *fiber.Ctx, userID string) (string, []interface{}) {
 }
 
 type orderStatistics struct {
-	BuyMoney        string `db:"buyMoney" json:"buyMoney"`
-	SellMoney       string `db:"sellMoney" json:"sellMoney"`
+	BuyMoney        string `db:"buymoney" json:"buyMoney"`
+	SellMoney       string `db:"sellmoney" json:"sellMoney"`
 	Number          string `db:"number" json:"number"`
-	OtherCost       string `db:"otherCost" json:"otherCost"`
-	SettlementMoney string `db:"settlementMoney" json:"settlementMoney"`
+	OtherCost       string `db:"othercost" json:"otherCost"`
+	SettlementMoney string `db:"settlementmoney" json:"settlementMoney"`
 	Profit          string `db:"profit" json:"profit"`
-	OrderCount      string `db:"orderCount" json:"orderCount"`
+	OrderCount      string `db:"ordercount" json:"orderCount"`
 }
 
 func OrderStatistics(c *fiber.Ctx) error {
@@ -78,14 +73,14 @@ func OrderStatistics(c *fiber.Ctx) error {
 		SELECT buy * quantity AS cost, sell * quantity AS sales, quantity, fee
 		FROM (
 			SELECT
-				COALESCE(CAST(NULLIF(TRIM(buyPrice), '') AS DECIMAL(30, 10)), 0) AS buy,
-				COALESCE(CAST(NULLIF(TRIM(sellPrice), '') AS DECIMAL(30, 10)), 0) AS sell,
-				COALESCE(CAST(NULLIF(TRIM(number), '') AS DECIMAL(30, 10)), 0) AS quantity,
-				COALESCE(CAST(NULLIF(TRIM(otherCost), '') AS DECIMAL(30, 10)), 0) AS fee
+				COALESCE(notebook_number(buyPrice), 0) AS buy,
+				COALESCE(notebook_number(sellPrice), 0) AS sell,
+				COALESCE(notebook_number(number), 0) AS quantity,
+				COALESCE(notebook_number(otherCost), 0) AS fee
 			FROM t_order`
 
 	var result orderStatistics
-	if err := database.DBConn.Get(&result, query+where+") AS order_values) AS order_amounts", args...); err != nil {
+	if err := database.DBConn.Get(&result, database.Bind(query+where+") AS order_values) AS order_amounts"), args...); err != nil {
 		log.Printf("订单汇总查询失败: %v", err)
 		return c.JSON(response.Error("订单汇总查询失败"))
 	}
@@ -110,14 +105,14 @@ func QueryOrderList(c *fiber.Ctx) error {
 	where, args := orderSearchCondition(c, utils.GetUserId(c))
 	db := database.DBConn
 	var total int
-	if err := db.Get(&total, "SELECT COUNT(*) FROM t_order"+where, args...); err != nil {
+	if err := db.Get(&total, database.Bind("SELECT COUNT(*) FROM t_order"+where), args...); err != nil {
 		return c.JSON(response.Error("订单条数查询失败"))
 	}
 
 	orders := []model.Order{}
 	if total > 0 && current <= (total-1)/pageSize+1 {
-		if err := db.Select(&orders, "SELECT "+orderColumns+" FROM t_order"+where+
-			" ORDER BY createTime DESC, id DESC LIMIT ?, ?", append(args, (current-1)*pageSize, pageSize)...); err != nil {
+		if err := db.Select(&orders, database.Bind("SELECT "+database.OrderColumns+" FROM t_order"+where+
+			" ORDER BY createTime DESC NULLS LAST, id DESC LIMIT ? OFFSET ?"), append(args, pageSize, (current-1)*pageSize)...); err != nil {
 			return c.JSON(response.Error("订单列表查询失败"))
 		}
 	}
@@ -134,7 +129,7 @@ func GetOrderById(c *fiber.Ctx) error {
 	if err != nil {
 		return c.JSON(fiber.Map{"status": "error", "message": "id 错误"})
 	}
-	if err := database.DBConn.Get(&order, orderSnapshotSQL, intId, utils.GetUserId(c)); err != nil {
+	if err := database.DBConn.Get(&order, database.Bind(orderSnapshotSQL), intId, utils.GetUserId(c)); err != nil {
 		return c.JSON(response.Error("查找不到数据"))
 	}
 
@@ -177,7 +172,7 @@ func ChangeStatus(c *fiber.Ctx) error {
 // QueryContactsByOrders 查询订单联系人
 func QueryContactsByOrders(c *fiber.Ctx) error {
 	result := []string{}
-	sql := "select DISTINCT contact from t_order where createUser=?"
+	sql := "select DISTINCT contact from t_order where createUser=? AND contact IS NOT NULL"
 	userId := utils.GetUserId(c)
 
 	database.QueryListBySql(sql, &result, userId)
@@ -187,7 +182,7 @@ func QueryContactsByOrders(c *fiber.Ctx) error {
 // QueryProductByOrders 查询订单商品
 func QueryProductsByOrders(c *fiber.Ctx) error {
 	result := []string{}
-	sql := "select DISTINCT name from t_order where createUser=?"
+	sql := "select DISTINCT name from t_order where createUser=? AND name IS NOT NULL"
 	userId := utils.GetUserId(c)
 
 	database.QueryListBySql(sql, &result, userId)
@@ -207,17 +202,17 @@ const recentNameLimit = 500
 // RecentProductPrice 产品最近一次成交的价格与数量
 type RecentProductPrice struct {
 	Name          string `db:"name" json:"name"`
-	BuyPrice      string `db:"buyPrice" json:"buyPrice"`
-	SellPrice     string `db:"sellPrice" json:"sellPrice"`
+	BuyPrice      string `db:"buyprice" json:"buyPrice"`
+	SellPrice     string `db:"sellprice" json:"sellPrice"`
 	Number        string `db:"number" json:"number"`
-	OtherCost     string `db:"otherCost" json:"otherCost"`
-	LastOrderTime string `db:"lastOrderTime" json:"lastOrderTime"`
+	OtherCost     string `db:"othercost" json:"otherCost"`
+	LastOrderTime string `db:"lastordertime" json:"lastOrderTime"`
 }
 
 // RecentContact 联系人最近一次下单时间，用于联想列表按最近使用排序
 type RecentContact struct {
 	Name          string `db:"name" json:"name"`
-	LastOrderTime string `db:"lastOrderTime" json:"lastOrderTime"`
+	LastOrderTime string `db:"lastordertime" json:"lastOrderTime"`
 }
 
 // QueryRecentProducts 查询产品最近一次成交价（GET /order/products/recent）
@@ -231,11 +226,11 @@ func QueryRecentProducts(c *fiber.Ctx) error {
 	// max(id) 而不是 max(createTime)：createTime 在历史数据里可能只到日期，
 	// 同一天多条会分不出先后，自增 id 才是稳定的「最后一条」。
 	sql := `select o.name,
-       IFNULL(o.buyPrice,'') buyPrice,
-       IFNULL(o.sellPrice,'') sellPrice,
-       IFNULL(o.number,'') number,
-       IFNULL(o.otherCost,'0') otherCost,
-       IFNULL(o.orderTime,'') lastOrderTime
+       COALESCE(o.buyPrice,'') buyPrice,
+       COALESCE(o.sellPrice,'') sellPrice,
+       COALESCE(o.number,'') number,
+       COALESCE(o.otherCost,'0') otherCost,
+       COALESCE(o.orderTime,'') lastOrderTime
   from t_order o
   join (select name as keyName, max(id) as maxId
           from t_order
@@ -245,7 +240,7 @@ func QueryRecentProducts(c *fiber.Ctx) error {
  order by o.id desc
  limit ?`
 
-	if err := database.DBConn.Select(&items, sql, userId, userId, recentNameLimit); err != nil {
+	if err := database.DBConn.Select(&items, database.Bind(sql), userId, userId, recentNameLimit); err != nil {
 		return c.JSON(response.Error("查询产品历史价格失败"))
 	}
 
@@ -256,12 +251,12 @@ func QueryRecentProducts(c *fiber.Ctx) error {
 
 	type productRow struct {
 		Name      string `db:"name"`
-		BuyPrice  string `db:"buyPrice"`
-		SellPrice string `db:"sellPrice"`
+		BuyPrice  string `db:"buyprice"`
+		SellPrice string `db:"sellprice"`
 	}
 	products := []productRow{}
 	if err := database.DBConn.Select(&products,
-		"select name, IFNULL(buyPrice,'') buyPrice, IFNULL(sellPrice,'') sellPrice from t_product where createUser=? and name is not null and name<>''",
+		database.Bind("select name, COALESCE(buyPrice,'') buyPrice, COALESCE(sellPrice,'') sellPrice from t_product where createUser=? and name is not null and name<>''"),
 		userId); err != nil {
 		// 兜底来源失败不影响主流程：历史价已经拿到了
 		return c.JSON(response.Success(items, "查询成功"))
@@ -288,7 +283,7 @@ func QueryRecentContacts(c *fiber.Ctx) error {
 	userId := utils.GetUserId(c)
 	items := []RecentContact{}
 
-	sql := `select o.contact as name, IFNULL(o.orderTime,'') lastOrderTime
+	sql := `select o.contact as name, COALESCE(o.orderTime,'') lastOrderTime
   from t_order o
   join (select contact as keyName, max(id) as maxId
           from t_order
@@ -298,7 +293,7 @@ func QueryRecentContacts(c *fiber.Ctx) error {
  order by o.id desc
  limit ?`
 
-	if err := database.DBConn.Select(&items, sql, userId, userId, recentNameLimit); err != nil {
+	if err := database.DBConn.Select(&items, database.Bind(sql), userId, userId, recentNameLimit); err != nil {
 		return c.JSON(response.Error("查询联系人失败"))
 	}
 

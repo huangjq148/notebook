@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { StockService } from './stock.service';
 import { Stock, StockStatus } from './stock.entity';
-import { QueryResult, ResponseResult } from 'src/utils';
+import { QueryResult, ResponseResult } from '../../utils';
 
 @Controller('stock')
 export class StockController {

@@ -1,10 +1,5 @@
 // entities/base.entity.ts
-import {
-  PrimaryGeneratedColumn,
-  CreateDateColumn,
-  UpdateDateColumn,
-  Column,
-} from 'typeorm';
+import { PrimaryGeneratedColumn, Column } from 'typeorm';
 
 export abstract class AuditableEntity {
   @PrimaryGeneratedColumn()
@@ -16,9 +11,9 @@ export abstract class AuditableEntity {
   @Column({ nullable: true, default: 0 })
   updateUser: number;
 
-  @CreateDateColumn()
-  createTime: Date;
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  createTime: string;
 
-  @UpdateDateColumn()
-  updateTime: Date;
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  updateTime: string;
 }

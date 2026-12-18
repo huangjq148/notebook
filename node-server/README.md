@@ -6,7 +6,7 @@
 
 - NestJS - 一个用于构建高效、可靠和可扩展的服务器端应用程序的框架
 - TypeORM - 一个ORM库，可以在TypeScript和JavaScript中运行
-- MySQL - 数据库
+- PostgreSQL - 数据库
 
 ## 功能
 
@@ -30,10 +30,11 @@ npm install
 ```
 # 数据库配置
 DB_HOST=localhost
-DB_PORT=3306
-DB_USERNAME=root
-DB_PASSWORD=password
-DB_DATABASE=notebook
+DB_PORT=5432
+DB_USER=huangjq
+DB_PASSWORD=
+DB_SSLMODE=disable
+DB_NAME=notebook
 
 # 应用配置
 PORT=3000
@@ -41,6 +42,8 @@ NODE_ENV=development
 ```
 
 ## 运行应用
+
+先按 [数据库迁移说明](../docs/database-migrations.md) 用 Go 迁移命令初始化或导入 PostgreSQL 数据库。NestJS 连接同一套表，不自动修改结构。
 
 ```bash
 # 开发模式

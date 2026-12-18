@@ -26,24 +26,24 @@ import (
 // OperationLog 对应表 t_operation_log
 type OperationLog struct {
 	Id         int64  `db:"id" json:"id"`
-	UserId     string `db:"userId" json:"userId"`
-	UserName   string `db:"userName" json:"userName"`
+	UserId     string `db:"userid" json:"userId"`
+	UserName   string `db:"username" json:"userName"`
 	Module     string `db:"module" json:"module"`
 	Action     string `db:"action" json:"action"`
-	TargetId   string `db:"targetId" json:"targetId"`
+	TargetId   string `db:"targetid" json:"targetId"`
 	Method     string `db:"method" json:"method"`
 	Path       string `db:"path" json:"path"`
 	Ip         string `db:"ip" json:"ip"`
-	UserAgent  string `db:"userAgent" json:"userAgent"`
-	ReqBody    string `db:"reqBody" json:"reqBody"`
-	BeforeData string `db:"beforeData" json:"beforeData"`
-	AfterData  string `db:"afterData" json:"afterData"`
-	StatusCode int    `db:"statusCode" json:"statusCode"`
+	UserAgent  string `db:"useragent" json:"userAgent"`
+	ReqBody    string `db:"reqbody" json:"reqBody"`
+	BeforeData string `db:"beforedata" json:"beforeData"`
+	AfterData  string `db:"afterdata" json:"afterData"`
+	StatusCode int    `db:"statuscode" json:"statusCode"`
 	// 1 成功 / 0 失败，与 tinyint(1) 对齐，前端按数字判断
 	Success    int    `db:"success" json:"success"`
-	ErrMsg     string `db:"errMsg" json:"errMsg"`
-	CostMs     int    `db:"costMs" json:"costMs"`
-	CreateTime string `db:"createTime" json:"createTime"`
+	ErrMsg     string `db:"errmsg" json:"errMsg"`
+	CostMs     int    `db:"costms" json:"costMs"`
+	CreateTime string `db:"createtime" json:"createTime"`
 }
 
 const (
@@ -62,7 +62,7 @@ const insertSql = "insert into t_operation_log" +
 	"reqBody,beforeData,afterData,statusCode,success,errMsg,costMs,createTime) " +
 	"values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
 
-// 字段宽度，按 DDL 截断，避免 MySQL 非严格模式静默截断 / 严格模式直接报错
+// 字段宽度，按 DDL 截断，避免超过数据库限制导致日志写入失败
 const (
 	maxUserId     = 40
 	maxUserName   = 40
@@ -144,7 +144,7 @@ func write(entry *OperationLog) {
 		entry.CreateTime = utils.GetNow()
 	}
 
-	_, err := db.Exec(insertSql,
+	_, err := db.Exec(database.Bind(insertSql),
 		Clamp(entry.UserId, maxUserId),
 		Clamp(entry.UserName, maxUserName),
 		Clamp(entry.Module, maxModule),
@@ -431,7 +431,7 @@ const clampSuffix = "...(已截断)"
 // Clamp 按字节上限截断，并在末尾标注「已截断」。
 //
 // 注意：截断标记也算在 max 之内。varchar 列（path/userAgent/errMsg…）若超列宽，
-// MySQL 严格模式下会整条 insert 失败、丢掉这条审计记录，所以这里必须保证
+// 字段过长会使整条审计记录写入失败，因此这里保证
 // 返回值长度一定 ≤ max，而不是 max + 标记长度。
 func Clamp(s string, max int) string {
 	if max <= 0 || len(s) <= max {
@@ -444,7 +444,7 @@ func Clamp(s string, max int) string {
 }
 
 // Truncate 按字节上限硬截断，且保证结果仍是合法 UTF-8
-// （MySQL utf8mb4 不接受半个汉字）。
+// （数据库要求有效的 UTF-8）。
 func Truncate(s string, max int) string {
 	if max <= 0 || len(s) <= max {
 		return s

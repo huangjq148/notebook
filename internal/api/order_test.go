@@ -33,7 +33,7 @@ func TestOrderSearchCombinesFiltersWithKeyword(t *testing.T) {
 	if err := json.NewDecoder(res.Body).Decode(&got); err != nil {
 		t.Fatal(err)
 	}
-	wantWhere := " WHERE createUser=? AND name LIKE ? AND contact LIKE ? AND orderTime >= ? AND orderTime <= ? AND status = ? AND (name LIKE ? OR contact LIKE ?)"
+	wantWhere := " WHERE createUser=? AND name ILIKE ? AND contact ILIKE ? AND orderTime >= ? AND orderTime <= ? AND status = ? AND (name ILIKE ? OR contact ILIKE ?)"
 	wantArgs := []string{"7", "%fish%", "%Lee%", "2026-12-01", "2026-12-09", "1", "%abc%", "%abc%"}
 	if got.Where != wantWhere || !reflect.DeepEqual(got.Args, wantArgs) {
 		t.Fatalf("unexpected filter: %#v", got)
@@ -41,7 +41,7 @@ func TestOrderSearchCombinesFiltersWithKeyword(t *testing.T) {
 }
 
 func TestOrderStatisticsReturnsFailureOnDatabaseError(t *testing.T) {
-	db, err := sqlx.Open("mysql", "")
+	db, err := sqlx.Open("pgx", "")
 	if err != nil {
 		t.Fatal(err)
 	}

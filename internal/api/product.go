@@ -21,7 +21,8 @@ func CreateProduct(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"status": "error", "message": "参数格式错误", "data": err})
 	}
 
-	result, e := db.Exec("insert into t_product(name, buyPrice,sellPrice,createTime,createUser) values(?,?,?,?,?)",
+	var id int64
+	e := db.Get(&id, database.Bind("insert into t_product(name, buyPrice,sellPrice,createTime,createUser) values(?,?,?,?,?) RETURNING id"),
 		product.Name, product.BuyPrice, product.SellPrice, time.Now().Format("2006-01-02"), userId)
 
 	if e != nil {
@@ -31,11 +32,9 @@ func CreateProduct(c *fiber.Ctx) error {
 
 	// 操作日志：新增只记改后数据；能拿到自增主键就把它作为目标 ID
 	oplog.SetSnapshot(c, nil, product)
-	if id, e := result.LastInsertId(); e == nil {
-		oplog.SetTargetID(c, id)
-	}
+	oplog.SetTargetID(c, id)
 
-	return c.JSON(fiber.Map{"status": "success", "message": "保存成功", "data": result})
+	return c.JSON(fiber.Map{"status": "success", "message": "保存成功", "data": fiber.Map{"id": id}})
 }
 
 func QueryProductList(c *fiber.Ctx) error {
@@ -46,7 +45,7 @@ func QueryProductList(c *fiber.Ctx) error {
 
 	var queryResult []model.Product
 
-	result, e := database.QueryPage(c, &queryResult, ProductQueryCondition{})
+	result, e := database.QueryPage(c, &queryResult, database.ProductColumns, ProductQueryCondition{})
 
 	if e != nil {
 		fmt.Println("err=", e)
@@ -63,11 +62,11 @@ func DeleteProduct(c *fiber.Ctx) error {
 
 	// 操作日志：删除前保留旧商品
 	var before model.Product
-	if e := db.Get(&before, "select * from t_product where id=?", id); e == nil {
+	if e := db.Get(&before, database.Bind("SELECT "+database.ProductColumns+" FROM t_product where id=?"), id); e == nil {
 		oplog.SetSnapshot(c, before, nil)
 	}
 
-	result, e := db.Exec("delete from t_product where 1=1 and createUser=? and id=?", userId, id)
+	result, e := db.Exec(database.Bind("delete from t_product where 1=1 and createUser=? and id=?"), userId, id)
 
 	if e != nil {
 		fmt.Println("err=", e)
@@ -83,7 +82,7 @@ func GetProductById(c *fiber.Ctx) error {
 	userId := utils.GetUserId(c)
 	var product model.Product
 
-	e := db.Get(&product, "select * from t_product where 1=1 and createUser=? and id=?", userId, id)
+	e := db.Get(&product, database.Bind("SELECT "+database.ProductColumns+" FROM t_product where 1=1 and createUser=? and id=?"), userId, id)
 
 	if e != nil {
 		fmt.Println("err=", e)
@@ -105,13 +104,13 @@ func UpdateProduct(c *fiber.Ctx) error {
 
 	// 操作日志：更新前取旧记录，和请求体形成改前/改后对照
 	var before model.Product
-	if e := db.Get(&before, "select * from t_product where id=?", product.Id); e == nil {
+	if e := db.Get(&before, database.Bind("SELECT "+database.ProductColumns+" FROM t_product where id=?"), product.Id); e == nil {
 		oplog.SetSnapshot(c, before, product)
 	} else {
 		oplog.SetSnapshot(c, nil, product)
 	}
 
-	result, e := db.Exec("update t_product set name=?, buyPrice=?, sellPrice=? where id=?", product.Name, product.BuyPrice, product.SellPrice, product.Id)
+	result, e := db.Exec(database.Bind("update t_product set name=?, buyPrice=?, sellPrice=? where id=?"), product.Name, product.BuyPrice, product.SellPrice, product.Id)
 
 	if e != nil {
 		fmt.Println("err=", e)

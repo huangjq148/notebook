@@ -1,8 +1,8 @@
 CREATE TABLE IF NOT EXISTS t_order_batch (
-  createUser int NOT NULL,
-  requestId varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  payloadHash char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  orderIds text NOT NULL,
-  createTime varchar(20) NOT NULL,
-  PRIMARY KEY (createUser, requestId)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  createuser int NOT NULL,
+  requestid varchar(64) COLLATE "C" NOT NULL,
+  payloadhash char(64) NOT NULL,
+  orderids text NOT NULL,
+  createtime varchar(20) NOT NULL,
+  PRIMARY KEY (createuser, requestid)
+);

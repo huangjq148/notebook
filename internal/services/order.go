@@ -40,12 +40,12 @@ func handleTopDataCondition(c *fiber.Ctx) (string, []interface{}) {
 func GetTop5BuyGoods(c *fiber.Ctx) ([]STATISTICS, error) {
 	top5BuyGoods := []STATISTICS{}
 	// Order costs for sold goods; this is not a stock purchase ranking.
-	sql := "select COALESCE(name,'') name,COALESCE(sum(buyPrice*number),0) money from t_order "
+	sql := "select COALESCE(name,'') name,COALESCE(sum(notebook_number(buyPrice)*notebook_number(number)),0) money from t_order "
 	groupSql := " group by name order by money desc, name asc limit 5"
 	whereSql, conditions := handleTopDataCondition(c)
 	sql = sql + whereSql + groupSql
 
-	err := database.DBConn.Select(&top5BuyGoods, sql, conditions...)
+	err := database.DBConn.Select(&top5BuyGoods, database.Bind(sql), conditions...)
 
 	return top5BuyGoods, err
 }
@@ -53,12 +53,12 @@ func GetTop5BuyGoods(c *fiber.Ctx) ([]STATISTICS, error) {
 func GetTop5SellGoods(c *fiber.Ctx) ([]STATISTICS, error) {
 	top5SellGoods := []STATISTICS{}
 	//  卖的最多 top 5
-	sql := "select COALESCE(name,'') name,COALESCE(sum(sellPrice*number),0) money from t_order "
+	sql := "select COALESCE(name,'') name,COALESCE(sum(notebook_number(sellPrice)*notebook_number(number)),0) money from t_order "
 	whereSql, conditions := handleTopDataCondition(c)
 	groupSql := " group by name order by money desc, name asc limit 5"
 	sql = sql + whereSql + groupSql
 
-	err := database.DBConn.Select(&top5SellGoods, sql, conditions...)
+	err := database.DBConn.Select(&top5SellGoods, database.Bind(sql), conditions...)
 
 	return top5SellGoods, err
 }
@@ -66,12 +66,12 @@ func GetTop5SellGoods(c *fiber.Ctx) ([]STATISTICS, error) {
 func GetTop5ProfitGoods(c *fiber.Ctx) ([]STATISTICS, error) {
 	top5ProfitGoods := []STATISTICS{}
 	// GoodsProfitTop5 利润最高 top 5
-	sql := "select COALESCE(name,'') name,COALESCE(sum(sellPrice*number - buyPrice*number - COALESCE(otherCost,0)),0) money from t_order"
+	sql := "select COALESCE(name,'') name,COALESCE(sum(notebook_number(sellPrice)*notebook_number(number) - notebook_number(buyPrice)*notebook_number(number) - COALESCE(notebook_number(otherCost),0)),0) money from t_order"
 	whereSql, conditions := handleTopDataCondition(c)
 	groupSql := " group by name order by money desc, name asc limit 5"
 	sql = sql + whereSql + groupSql
 
-	err := database.DBConn.Select(&top5ProfitGoods, sql, conditions...)
+	err := database.DBConn.Select(&top5ProfitGoods, database.Bind(sql), conditions...)
 
 	return top5ProfitGoods, err
 }
@@ -79,12 +79,12 @@ func GetTop5ProfitGoods(c *fiber.Ctx) ([]STATISTICS, error) {
 func GetTop5BuyCustomer(c *fiber.Ctx) ([]STATISTICS, error) {
 	top5BuyCustomers := []STATISTICS{}
 	// ProfitTop5 赚的最多的客户
-	sql := "select COALESCE(contact,'') name,COALESCE(sum(sellPrice*number - buyPrice*number - COALESCE(otherCost,0)),0) money from t_order"
+	sql := "select COALESCE(contact,'') name,COALESCE(sum(notebook_number(sellPrice)*notebook_number(number) - notebook_number(buyPrice)*notebook_number(number) - COALESCE(notebook_number(otherCost),0)),0) money from t_order"
 	groupSql := " group by contact order by money desc, contact asc limit 5"
 	whereSql, conditions := handleTopDataCondition(c)
 	sql = sql + whereSql + groupSql
 
-	err := database.DBConn.Select(&top5BuyCustomers, sql, conditions...)
+	err := database.DBConn.Select(&top5BuyCustomers, database.Bind(sql), conditions...)
 
 	return top5BuyCustomers, err
 }

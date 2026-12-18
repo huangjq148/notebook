@@ -2,6 +2,7 @@
 //
 // 用法：
 //
+//	migrate import-mysql         将 MySQL 源库复制到空的 PostgreSQL 目标库
 //	migrate up                 升级到最新版本（幂等）
 //	migrate down <目标版本>     回滚到目标版本（目标版本保留；0 表示全部回滚）
 //	migrate status             查看已执行版本
@@ -16,11 +17,10 @@ import (
 	"database/sql"
 	"fmt"
 	"os"
-	"strconv"
-	"strings"
 	"time"
 
 	"hjq-notebook/internal/config"
+	"hjq-notebook/internal/database"
 	"hjq-notebook/migrations"
 
 	_ "github.com/go-sql-driver/mysql"
@@ -45,10 +45,21 @@ func run(args []string) error {
 	}
 	defer db.Close()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
 
 	switch args[0] {
+	case "import-mysql":
+		dsn := config.Config("MYSQL_SOURCE_DSN")
+		if dsn == "" {
+			return fmt.Errorf("请设置 MYSQL_SOURCE_DSN")
+		}
+		source, err := sql.Open("mysql", dsn)
+		if err != nil {
+			return fmt.Errorf("MySQL 源库连接配置无效")
+		}
+		defer source.Close()
+		return migrations.ImportMySQL(ctx, db, source)
 	case "up":
 		return migrations.Up(ctx, db)
 	case "down":
@@ -69,48 +80,17 @@ func run(args []string) error {
 }
 
 func usageError() error {
-	return fmt.Errorf("未知命令；支持 up、down <目标版本>、status、set-password <用户名>")
+	return fmt.Errorf("未知命令；支持 import-mysql、up、down <目标版本>、status、set-password <用户名>")
 }
 
 func connect() (*sql.DB, error) {
-	host := strings.TrimSpace(config.Config("DB_HOST"))
-	port := strings.TrimSpace(config.Config("DB_PORT"))
-	user := strings.TrimSpace(config.Config("DB_USER"))
-	password := config.Config("DB_PASSWORD")
-	dbName := strings.TrimSpace(config.Config("DB_NAME"))
-
-	if dbName == "" {
-		return nil, fmt.Errorf("数据库配置错误: DB_NAME 未设置，请通过环境变量或 .env 指定目标数据库")
-	}
-	if host == "" {
-		return nil, fmt.Errorf("数据库配置错误: DB_HOST 未设置")
-	}
-	if user == "" {
-		return nil, fmt.Errorf("数据库配置错误: DB_USER 未设置")
-	}
-	if port == "" {
-		port = "3306"
-	}
-	if _, err := strconv.Atoi(port); err != nil {
-		return nil, fmt.Errorf("数据库配置错误: DB_PORT=%q 不是合法端口", port)
-	}
-
-	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=true&loc=Local&timeout=10s&readTimeout=60s&writeTimeout=60s",
-		user, password, host, port, dbName)
-	db, err := sql.Open("mysql", dsn)
-	if err != nil {
-		return nil, fmt.Errorf("打开数据库连接失败: %w", err)
-	}
-	db.SetMaxOpenConns(2)
-	db.SetConnMaxLifetime(5 * time.Minute)
-
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	if err := db.PingContext(ctx); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("连接数据库失败（%s:%s/%s）: %w", host, port, dbName, err)
+	db, err := database.OpenConfiguredPostgres(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return db, nil
+	return db.DB, nil
 }
 
 func setPassword(ctx context.Context, db *sql.DB, username string) error {
@@ -126,7 +106,7 @@ func setPassword(ctx context.Context, db *sql.DB, username string) error {
 		return fmt.Errorf("生成密码哈希失败: %w", err)
 	}
 	result, err := db.ExecContext(ctx,
-		"UPDATE `t_user_account` SET `password` = ? WHERE `username` = ?", string(hash), username)
+		"UPDATE t_user_account SET password = $1 WHERE lower(username) = lower($2)", string(hash), username)
 	if err != nil {
 		return fmt.Errorf("更新密码失败: %w", err)
 	}

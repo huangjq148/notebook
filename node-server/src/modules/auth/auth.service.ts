@@ -5,7 +5,7 @@ import { UserAccountService } from '../user-account/user-account.service';
 import { UserAccount } from '../user-account/user-account.entity';
 import { UserService } from '../user/user.service';
 import { User } from '../user/user.entity';
-// import * as bcrypt from 'bcrypt';
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class AuthService {
@@ -17,7 +17,12 @@ export class AuthService {
 
   async validateUser(username: string, pass: string) {
     const userAccount = await this.userAccountService.findByUsername(username);
-    if (userAccount && userAccount.password === pass) {
+    if (
+      userAccount?.password &&
+      (userAccount.password.startsWith('$2')
+        ? await bcrypt.compare(pass, userAccount.password)
+        : userAccount.password === pass)
+    ) {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { password, ...result } = userAccount;
 

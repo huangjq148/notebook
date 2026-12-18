@@ -28,7 +28,7 @@ func QueryStudentWorkList(c *fiber.Ctx) error {
 	}
 	var queryResult []model.StudentWork
 
-	result, e := database.QueryPage(c, &queryResult, StudentWorkCondition{})
+	result, e := database.QueryPage(c, &queryResult, "*", StudentWorkCondition{})
 
 	if e != nil {
 		return c.JSON(response.Error(e.Error()))

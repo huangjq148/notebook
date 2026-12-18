@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Like, Repository } from 'typeorm';
+import { ILike, Repository } from 'typeorm';
 import { Product } from './product.entity';
 
 @Injectable()
@@ -17,7 +17,7 @@ export class ProductService {
   }): Promise<[Product[], number]> {
     const queryResult = await this.productRepository.findAndCount({
       where: {
-        name: Like(`%${query.name}%`),
+        name: ILike(`%${query.name}%`),
       },
       skip: (query.current - 1) * query.pageSize,
       take: query.pageSize,

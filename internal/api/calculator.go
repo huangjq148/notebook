@@ -28,7 +28,7 @@ func QueryCalculatorList(c *fiber.Ctx) error {
 	}
 	var queryResult []model.Calculator
 
-	result, e := database.QueryPage(c, &queryResult, CalculatorCondition{})
+	result, e := database.QueryPage(c, &queryResult, "*", CalculatorCondition{})
 
 	if e != nil {
 		return c.JSON(response.Error(e.Error()))

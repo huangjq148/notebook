@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 
+	"hjq-notebook/internal/database"
 	"hjq-notebook/internal/utils"
 
 	"github.com/jmoiron/sqlx"
@@ -19,17 +20,17 @@ var ErrOrderSubmissionConflict = errors.New("提交编号已用于不同的订�
 func ClaimOrderSubmission(ctx context.Context, tx *sqlx.Tx, userID, requestID string, payload []byte) ([]int64, error) {
 	digest := sha256.Sum256(payload)
 	hash := hex.EncodeToString(digest[:])
-	_, err := tx.ExecContext(ctx, `INSERT INTO t_order_batch (createUser,requestId,payloadHash,orderIds,createTime)
- VALUES (?,?,?,'',?) ON DUPLICATE KEY UPDATE requestId=requestId`, userID, requestID, hash, utils.GetNow())
+	_, err := tx.ExecContext(ctx, database.Bind(`INSERT INTO t_order_batch (createUser,requestId,payloadHash,orderIds,createTime)
+ VALUES (?,?,?,'',?) ON CONFLICT (createUser, requestId) DO NOTHING`), userID, requestID, hash, utils.GetNow())
 	if err != nil {
 		return nil, err
 	}
 	var receipt struct {
-		Hash string `db:"payloadHash"`
-		IDs  string `db:"orderIds"`
+		Hash string `db:"payloadhash"`
+		IDs  string `db:"orderids"`
 	}
-	err = tx.GetContext(ctx, &receipt, `SELECT payloadHash,orderIds FROM t_order_batch
- WHERE createUser=? AND requestId=? FOR UPDATE`, userID, requestID)
+	err = tx.GetContext(ctx, &receipt, database.Bind(`SELECT payloadHash,orderIds FROM t_order_batch
+ WHERE createUser=? AND requestId=? FOR UPDATE`), userID, requestID)
 	if err != nil {
 		return nil, err
 	}
@@ -54,6 +55,6 @@ func SaveOrderSubmission(ctx context.Context, tx *sqlx.Tx, userID, requestID str
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE t_order_batch SET orderIds=? WHERE createUser=? AND requestId=?`, string(ids), userID, requestID)
+	_, err = tx.ExecContext(ctx, database.Bind(`UPDATE t_order_batch SET orderIds=? WHERE createUser=? AND requestId=?`), string(ids), userID, requestID)
 	return err
 }

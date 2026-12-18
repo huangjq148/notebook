@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { ProductService } from './product.service';
 import { Product } from './product.entity';
-import { QueryResult, ResponseResult } from 'src/utils';
+import { QueryResult, ResponseResult } from '../../utils';
 
 @Controller('product')
 export class ProductController {

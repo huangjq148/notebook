@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { StudentWorkService } from './student-work.service';
 import { StudentWork } from './student-work.entity';
-import { QueryResult, ResponseResult } from 'src/utils';
+import { QueryResult, ResponseResult } from '../../utils';
 
 @Controller('student-work')
 export class StudentWorkController {

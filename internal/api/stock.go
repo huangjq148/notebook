@@ -12,10 +12,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-// 库存快照查询：number 在库里是 float，而 model.Stock.Number 是 string，
-// 直接 select * 会扫描失败，这里 CAST 成字符串（NULL 兜底为空串）后再进快照。
-const stockSnapshotSql = "select id,name,buyPrice,sellPrice,IFNULL(CAST(number AS CHAR),'') as number," +
-	"createUser,updateUser,createTime,updateTime from t_stock where id=?"
+const stockSnapshotSql = "SELECT " + database.StockColumns + " FROM t_stock WHERE id=?"
 
 type StockQueryCondition struct {
 	Table string `table:"t_stock"`
@@ -31,7 +28,8 @@ func CreateStock(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"status": "error", "message": "参数格式错误", "data": err})
 	}
 
-	result, e := db.Exec("insert into t_stock(name, buyPrice,sellPrice, number, createTime,createUser) values(?,?,?,?,?,?)",
+	var id int64
+	e := db.Get(&id, database.Bind("insert into t_stock(name, buyPrice,sellPrice, number, createTime,createUser) values(?,?,?,?,?,?) RETURNING id"),
 		stock.Name, stock.BuyPrice, stock.SellPrice, stock.Number, time.Now().Format("2006-01-02"), userId)
 
 	if e != nil {
@@ -41,18 +39,16 @@ func CreateStock(c *fiber.Ctx) error {
 
 	// 操作日志：新增只记改后数据；能拿到自增主键就把它作为目标 ID
 	oplog.SetSnapshot(c, nil, stock)
-	if id, e := result.LastInsertId(); e == nil {
-		oplog.SetTargetID(c, id)
-	}
+	oplog.SetTargetID(c, id)
 
-	return c.JSON(fiber.Map{"status": "success", "message": "保存成功", "data": result})
+	return c.JSON(fiber.Map{"status": "success", "message": "保存成功", "data": fiber.Map{"id": id}})
 }
 
 // Statistics 统计订单信息
 func Statistics(c *fiber.Ctx) error {
 	type StatisticsInfo struct {
-		BuyMoney  string `db:"buyMoney" json:"buyMoney"`
-		SellMoney string `db:"sellMoney" json:"sellMoney"`
+		BuyMoney  string `db:"buymoney" json:"buyMoney"`
+		SellMoney string `db:"sellmoney" json:"sellMoney"`
 		Number    string `db:"number" json:"number"`
 	}
 
@@ -61,11 +57,11 @@ func Statistics(c *fiber.Ctx) error {
 
 	tableName, whereSql, conditions := database.GenerateSql(c, StockQueryCondition{})
 
-	sql := "select IFNULL(sum(buyPrice * number),0) buyMoney,IFNULL(sum(sellPrice * number),0) sellMoney, IFNULL(sum(number),0) number from " + tableName + " where 1=1 and createUser=" + userId + " " + whereSql
+	sql := "select COALESCE(sum(notebook_number(buyPrice) * number),0) buyMoney,COALESCE(sum(notebook_number(sellPrice) * number),0) sellMoney, COALESCE(sum(number),0) number from " + tableName + " where createUser=? " + whereSql
 
 	db := database.DBConn
 
-	if e := db.Get(&result, sql, conditions...); e != nil {
+	if e := db.Get(&result, database.Bind(sql), append([]interface{}{userId}, conditions...)...); e != nil {
 		return c.JSON(fiber.Map{"status": "fail", "message": "查询失败"})
 	}
 
@@ -75,7 +71,7 @@ func Statistics(c *fiber.Ctx) error {
 func QueryStockList(c *fiber.Ctx) error {
 	var queryResult []model.Stock
 
-	result, e := database.QueryPage(c, &queryResult, StockQueryCondition{})
+	result, e := database.QueryPage(c, &queryResult, database.StockColumns, StockQueryCondition{})
 
 	if e != nil {
 		fmt.Println("err=", e)
@@ -97,11 +93,11 @@ func DeleteStock(c *fiber.Ctx) error {
 
 	// 操作日志：删除前保留旧库存
 	var before model.Stock
-	if e := db.Get(&before, stockSnapshotSql, id); e == nil {
+	if e := db.Get(&before, database.Bind(stockSnapshotSql), id); e == nil {
 		oplog.SetSnapshot(c, before, nil)
 	}
 
-	result, e := db.Exec("delete from t_stock where 1=1 and createUser=? and id=?", userId, id)
+	result, e := db.Exec(database.Bind("delete from t_stock where 1=1 and createUser=? and id=?"), userId, id)
 
 	if e != nil {
 		fmt.Println("err=", e)
@@ -117,7 +113,7 @@ func GetStockById(c *fiber.Ctx) error {
 	userId := utils.GetUserId(c)
 	var stock model.Stock
 
-	e := db.Get(&stock, "select * from t_stock where 1=1 and createUser=? and id=?", userId, id)
+	e := db.Get(&stock, database.Bind("SELECT "+database.StockColumns+" FROM t_stock where 1=1 and createUser=? and id=?"), userId, id)
 
 	if e != nil {
 		fmt.Println("err=", e)
@@ -139,13 +135,13 @@ func UpdateStock(c *fiber.Ctx) error {
 
 	// 操作日志：更新前取旧记录，和请求体形成改前/改后对照
 	var before model.Stock
-	if e := db.Get(&before, stockSnapshotSql, stock.Id); e == nil {
+	if e := db.Get(&before, database.Bind(stockSnapshotSql), stock.Id); e == nil {
 		oplog.SetSnapshot(c, before, stock)
 	} else {
 		oplog.SetSnapshot(c, nil, stock)
 	}
 
-	result, e := db.Exec("update t_stock set name=?, buyPrice=?, sellPrice=?, number=? where id=?", stock.Name, stock.BuyPrice, stock.SellPrice, stock.Number, stock.Id)
+	result, e := db.Exec(database.Bind("update t_stock set name=?, buyPrice=?, sellPrice=?, number=? where id=?"), stock.Name, stock.BuyPrice, stock.SellPrice, stock.Number, stock.Id)
 
 	if e != nil {
 		fmt.Println("err=", e)

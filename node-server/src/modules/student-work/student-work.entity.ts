@@ -2,8 +2,6 @@ import {
   Entity,
   PrimaryGeneratedColumn,
   Column,
-  UpdateDateColumn,
-  CreateDateColumn,
 } from 'typeorm';
 
 @Entity('t_student_work')
@@ -23,9 +21,9 @@ export class StudentWork {
   @Column({ nullable: true })
   updateUser: number;
 
-  @CreateDateColumn()
-  createTime: Date;
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  createTime: string;
 
-  @UpdateDateColumn()
-  updateTime: Date;
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  updateTime: string;
 }

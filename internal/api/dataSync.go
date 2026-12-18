@@ -243,7 +243,7 @@ func ImportData(c *fiber.Ctx) error {
 	for _, item := range products {
 		createTime, updateTime := syncTimes(item.CreateInfo, now)
 		if _, err := tx.Exec(
-			"insert into t_product(name,buyPrice,sellPrice,createUser,updateUser,createTime,updateTime) values(?,?,?,?,?,?,?)",
+			database.Bind("insert into t_product(name,buyPrice,sellPrice,createUser,updateUser,createTime,updateTime) values(?,?,?,?,?,?,?)"),
 			item.Name, item.BuyPrice, item.SellPrice, createUserOf(item.CreateInfo), updateUserOf(item.CreateInfo), createTime, updateTime,
 		); err != nil {
 			return c.JSON(response.Error("导入商品数据失败: " + err.Error()))
@@ -254,23 +254,22 @@ func ImportData(c *fiber.Ctx) error {
 	stockIdMap := map[int]int{}
 	for _, item := range stocks {
 		createTime, updateTime := syncTimes(item.CreateInfo, now)
-		result, err := tx.Exec(
-			"insert into t_stock(name,buyPrice,sellPrice,number,createUser,updateUser,createTime,updateTime) values(?,?,?,?,?,?,?,?)",
+		var newID int
+		err := tx.Get(&newID,
+			database.Bind("insert into t_stock(name,buyPrice,sellPrice,number,createUser,updateUser,createTime,updateTime) values(?,?,?,?,?,?,?,?) RETURNING id"),
 			item.Name, item.BuyPrice, item.SellPrice, item.Number, createUserOf(item.CreateInfo), updateUserOf(item.CreateInfo), createTime, updateTime,
 		)
 		if err != nil {
 			return c.JSON(response.Error("导入库存数据失败: " + err.Error()))
 		}
-		if newId, err := result.LastInsertId(); err == nil {
-			stockIdMap[item.Id] = int(newId)
-		}
+		stockIdMap[item.Id] = newID
 	}
 
 	// 联系人
 	for _, item := range contacts {
 		createTime, updateTime := syncTimes(item.CreateInfo, now)
 		if _, err := tx.Exec(
-			"insert into t_contact(realname,phone,address,createUser,updateUser,createTime,updateTime) values(?,?,?,?,?,?,?)",
+			database.Bind("insert into t_contact(realname,phone,address,createUser,updateUser,createTime,updateTime) values(?,?,?,?,?,?,?)"),
 			item.Name, item.Phone, item.Address, createUserOf(item.CreateInfo), updateUserOf(item.CreateInfo), createTime, updateTime,
 		); err != nil {
 			return c.JSON(response.Error("导入联系人数据失败: " + err.Error()))
@@ -285,7 +284,7 @@ func ImportData(c *fiber.Ctx) error {
 			stockId = mapped
 		}
 		if _, err := tx.Exec(
-			"insert into t_order(name,contact,address,phone,buyPrice,sellPrice,number,otherCost,remark,status,stockId,orderTime,createUser,updateUser,createTime,updateTime) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+			database.Bind("insert into t_order(name,contact,address,phone,buyPrice,sellPrice,number,otherCost,remark,status,stockId,orderTime,createUser,updateUser,createTime,updateTime) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"),
 			item.Name, item.Contact, item.Address, item.Phone, item.BuyPrice, item.SellPrice, item.Number,
 			item.OtherCost, item.Remark, item.Status, stockId, item.OrderTime, createUserOf(item.CreateInfo), updateUserOf(item.CreateInfo), createTime, updateTime,
 		); err != nil {

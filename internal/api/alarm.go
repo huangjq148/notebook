@@ -123,7 +123,7 @@ func UpdateAlarm(c *fiber.Ctx) error {
 
 	// 操作日志：更新前取旧记录，和请求体形成改前/改后对照
 	var before model.Alarm
-	if e := database.DBConn.Get(&before, "select * from t_alarm where id=?", intId); e == nil {
+	if e := database.DBConn.Get(&before, database.Bind("select * from t_alarm where id=?"), intId); e == nil {
 		oplog.SetSnapshot(c, before, alarm)
 	} else {
 		oplog.SetSnapshot(c, nil, alarm)
@@ -137,7 +137,7 @@ func UpdateAlarm(c *fiber.Ctx) error {
 func QueryAlarmList(c *fiber.Ctx) error {
 	var queryResult []model.Alarm
 
-	result, e := database.QueryPage(c, &queryResult, AlarmCondition{})
+	result, e := database.QueryPage(c, &queryResult, "*", AlarmCondition{})
 
 	if e != nil {
 		fmt.Println("err=", e)
@@ -152,7 +152,7 @@ func DeleteAlarm(c *fiber.Ctx) error {
 
 	// 操作日志：删除前保留旧记录
 	var before model.Alarm
-	if e := database.DBConn.Get(&before, "select * from t_alarm where id=?", id); e == nil {
+	if e := database.DBConn.Get(&before, database.Bind("select * from t_alarm where id=?"), id); e == nil {
 		oplog.SetSnapshot(c, before, nil)
 	}
 

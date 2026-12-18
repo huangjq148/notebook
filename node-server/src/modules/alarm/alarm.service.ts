@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Like, Repository } from 'typeorm';
+import { ILike, Repository } from 'typeorm';
 import { Alarm } from './alarm.entity';
 import axios from 'axios';
 
@@ -40,7 +40,7 @@ export class AlarmService {
     pageSize: number;
   }): Promise<[Alarm[], number]> {
     const queryResult = await this.alarmRepository.findAndCount({
-      where: { title: Like(`%${query.title ?? ''}%`) },
+      where: { title: ILike(`%${query.title ?? ''}%`) },
       skip: (query.current - 1) * query.pageSize,
       take: query.pageSize,
     });

@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { ContactService } from './contact.service';
 import { Contact } from './contact.entity';
-import { QueryResult, ResponseResult } from 'src/utils';
+import { QueryResult, ResponseResult } from '../../utils';
 
 @Controller('contact')
 export class ContactController {

@@ -54,16 +54,16 @@ func QueryOperationLogList(c *fiber.Ctx) error {
 
 	list := []oplog.OperationLog{}
 	listSql := "select " + operationLogListColumns + " from t_operation_log" + whereSql +
-		" order by createTime desc, id desc limit ? offset ?"
+		" order by createTime DESC NULLS LAST, id desc limit ? offset ?"
 	listArgs := append(append([]interface{}{}, whereArgs...), pageSize, (page-1)*pageSize)
 
-	if err := database.DBConn.Select(&list, listSql, listArgs...); err != nil {
+	if err := database.DBConn.Select(&list, database.Bind(listSql), listArgs...); err != nil {
 		return c.JSON(response.Error("查询失败: " + err.Error()))
 	}
 
 	total := 0
 	countSql := "select count(1) from t_operation_log" + whereSql
-	if err := database.DBConn.Get(&total, countSql, whereArgs...); err != nil {
+	if err := database.DBConn.Get(&total, database.Bind(countSql), whereArgs...); err != nil {
 		return c.JSON(response.Error("统计失败: " + err.Error()))
 	}
 
@@ -87,7 +87,7 @@ func GetOperationLogById(c *fiber.Ctx) error {
 	}
 
 	var item oplog.OperationLog
-	if err := database.DBConn.Get(&item, "select * from t_operation_log where id=?", id); err != nil {
+	if err := database.DBConn.Get(&item, database.Bind("select * from t_operation_log where id=?"), id); err != nil {
 		return c.JSON(response.Error("查找不到数据"))
 	}
 
@@ -145,7 +145,7 @@ func buildOperationLogWhere(c *fiber.Ctx) (string, []interface{}) {
 	}
 
 	if v := strings.TrimSpace(c.Query("keyword")); v != "" {
-		conditions = append(conditions, "(userName like ? or targetId like ? or path like ?)")
+		conditions = append(conditions, "(userName ilike ? or targetId ilike ? or path ilike ?)")
 		like := "%" + v + "%"
 		args = append(args, like, like, like)
 	}

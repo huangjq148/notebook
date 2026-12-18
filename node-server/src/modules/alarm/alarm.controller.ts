@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { AlarmService } from './alarm.service';
 import { Alarm } from './alarm.entity';
-import { QueryResult, ResponseResult } from 'src/utils';
+import { QueryResult, ResponseResult } from '../../utils';
 
 @Controller('alarm')
 export class AlarmController {

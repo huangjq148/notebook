@@ -11,8 +11,8 @@ import {
 } from '@nestjs/common';
 import { OrderService } from './order.service';
 import { Order, OrderStats } from './order.entity';
-import { QueryResult, ResponseResult } from 'src/utils';
-import { JwtAuthGuard } from 'src/authorization/jwt/jwt.guard';
+import { QueryResult, ResponseResult } from '../../utils';
+import { JwtAuthGuard } from '../../authorization/jwt/jwt.guard';
 
 @UseGuards(JwtAuthGuard)
 @Controller('order')

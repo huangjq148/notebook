@@ -2,8 +2,6 @@ import {
   Entity,
   PrimaryGeneratedColumn,
   Column,
-  CreateDateColumn,
-  UpdateDateColumn,
 } from 'typeorm';
 
 @Entity('t_alarm')
@@ -35,9 +33,9 @@ export class Alarm {
   @Column({ nullable: true })
   updateUser: number;
 
-  @CreateDateColumn()
-  createTime: Date;
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  createTime: string;
 
-  @UpdateDateColumn()
-  updateTime: Date;
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  updateTime: string;
 }

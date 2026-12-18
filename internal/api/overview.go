@@ -62,9 +62,9 @@ func OverviewData(c *fiber.Ctx) error {
 }
 
 type CoreMetrics struct {
-	TotalSales       float64  `json:"totalSales" db:"totalSales"`
-	TotalProfit      float64  `json:"totalProfit" db:"totalProfit"`
-	OrderCount       int      `json:"orderCount" db:"orderCount"`
+	TotalSales       float64  `json:"totalSales" db:"totalsales"`
+	TotalProfit      float64  `json:"totalProfit" db:"totalprofit"`
+	OrderCount       int      `json:"orderCount" db:"ordercount"`
 	AvgProfitRate    float64  `json:"avgProfitRate"`
 	SalesMoM         *float64 `json:"salesMoM"`
 	ProfitMoM        *float64 `json:"profitMoM"`
@@ -102,11 +102,11 @@ func CoreMetricsData(c *fiber.Ctx) error {
 
 func getMetricsByTimeRange(userID, start, end string) (CoreMetrics, error) {
 	var result CoreMetrics
-	err := database.DBConn.Get(&result, `select
- COALESCE(sum(sellPrice*number),0) totalSales,
- COALESCE(sum(sellPrice*number-buyPrice*number-COALESCE(otherCost,0)),0) totalProfit,
+	err := database.DBConn.Get(&result, database.Bind(`select
+ COALESCE(sum(notebook_number(sellPrice)*notebook_number(number)),0) totalSales,
+ COALESCE(sum(notebook_number(sellPrice)*notebook_number(number)-notebook_number(buyPrice)*notebook_number(number)-COALESCE(notebook_number(otherCost),0)),0) totalProfit,
  count(*) orderCount
- from t_order where createUser=? and orderTime>=? and orderTime<=?`, userID, start, end)
+ from t_order where createUser=? and orderTime>=? and orderTime<=?`), userID, start, end)
 	if result.TotalSales > 0 {
 		result.AvgProfitRate = result.TotalProfit / result.TotalSales * 100
 	}
@@ -145,9 +145,9 @@ func SalesDistribution(c *fiber.Ctx) error {
 		return c.Status(400).JSON(response.Error(err.Error()))
 	}
 	result := []SalesDistributionItem{}
-	err = database.DBConn.Select(&result, `select COALESCE(name,'') name, COALESCE(sum(sellPrice*number),0) value
+	err = database.DBConn.Select(&result, database.Bind(`select COALESCE(name,'') name, COALESCE(sum(notebook_number(sellPrice)*notebook_number(number)),0) value
  from t_order where createUser=? and orderTime>=? and orderTime<=?
- group by name order by value desc limit 10`, utils.GetUserId(c), start.Format(overviewDateFormat), end.Format(overviewDateFormat))
+ group by name order by value desc limit 10`), utils.GetUserId(c), start.Format(overviewDateFormat), end.Format(overviewDateFormat))
 	if err != nil {
 		return c.Status(500).JSON(response.Error("销售分布查询失败"))
 	}
@@ -163,10 +163,10 @@ type ProfitTrendItem struct {
 
 func getProfitTrend(userID string, start, end time.Time) ([]ProfitTrendItem, error) {
 	rows := []ProfitTrendItem{}
-	err := database.DBConn.Select(&rows, `select orderTime as date,
- COALESCE(sum(sellPrice*number-buyPrice*number-COALESCE(otherCost,0)),0) as current
+	err := database.DBConn.Select(&rows, database.Bind(`select orderTime as date,
+ COALESCE(sum(notebook_number(sellPrice)*notebook_number(number)-notebook_number(buyPrice)*notebook_number(number)-COALESCE(notebook_number(otherCost),0)),0) as current
  from t_order where createUser=? and orderTime>=? and orderTime<=?
- group by orderTime order by orderTime asc`, userID, start.Format(overviewDateFormat), end.Format(overviewDateFormat))
+ group by orderTime order by orderTime asc`), userID, start.Format(overviewDateFormat), end.Format(overviewDateFormat))
 	if err != nil {
 		return nil, err
 	}

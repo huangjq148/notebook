@@ -28,5 +28,6 @@
 
 # 数据库迁移
 
-应用启动时自动执行尚未应用的数据库迁移。首次启动且数据库中没有 `huangjq` 账号时，需设置 `ADMIN_INIT_PASSWORD`。
-迁移配置与维护命令见 [数据库迁移说明](docs/database-migrations.md)。
+应用使用 PostgreSQL 16。首次启动会自动建表，创建管理员时需设置 `ADMIN_INIT_PASSWORD`。
+已有 MySQL 数据请在启动新服务前使用 `go run ./cmd/migrate import-mysql` 导入。
+连接配置、切换步骤和维护命令见 [数据库迁移说明](docs/database-migrations.md)。

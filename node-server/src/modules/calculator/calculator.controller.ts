@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { CalculatorService } from './calculator.service';
 import { Calculator } from './calculator.entity';
-import { QueryResult, ResponseResult } from 'src/utils';
+import { QueryResult, ResponseResult } from '../../utils';
 
 @Controller('calculator')
 export class CalculatorController {

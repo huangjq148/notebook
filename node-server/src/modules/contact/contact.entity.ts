@@ -2,8 +2,6 @@ import {
   Entity,
   PrimaryGeneratedColumn,
   Column,
-  CreateDateColumn,
-  UpdateDateColumn,
 } from 'typeorm';
 
 @Entity('t_contact')
@@ -11,13 +9,13 @@ export class Contact {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column({ length: 255, nullable: true })
+  @Column({ length: 20, nullable: true })
   realname: string;
 
   @Column({ length: 15, nullable: true })
   phone: string;
 
-  @Column({ length: 255, nullable: true })
+  @Column({ length: 100, nullable: true })
   address: string;
 
   @Column({ nullable: true })
@@ -26,9 +24,9 @@ export class Contact {
   @Column({ nullable: true })
   updateUser: number;
 
-  @CreateDateColumn()
-  createTime: Date;
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  createTime: string;
 
-  @UpdateDateColumn()
-  updateTime: Date;
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  updateTime: string;
 }

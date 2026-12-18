@@ -24,11 +24,11 @@ type Account struct {
 	Password string `db:"password" json:"password"`
 	// 对应rmb表字段
 	Status     string  `db:"status"`
-	UserId     string  `db:"userId"`
+	UserId     string  `db:"userid"`
 	Roles      string  `db:"roles"`
-	CreateUser *string `db:"createUser"`
-	CreateTime string  `db:"createTime"`
-	UpdateTime string  `db:"updateTime"`
+	CreateUser *string `db:"createuser"`
+	CreateTime string  `db:"createtime"`
+	UpdateTime string  `db:"updatetime"`
 }
 
 // Hello hanlde api status
@@ -49,20 +49,20 @@ func Login(c *fiber.Ctx) error {
 	//
 	// roles 列在老库可能不存在：只有启动探测到该列时才查询，避免 Unknown column 直接 500。
 	// 探测结果由 database.EnsureRoleSupport() 在 main.go 里缓存。
-	loginSql := "select id,userId,username,password from t_user_account where username=?"
+	loginSql := "select id,COALESCE(userId, '') AS userId,username,password from t_user_account where lower(username)=lower(?)"
 	if database.RoleColumnReady() {
-		loginSql = "select id,userId,username,password,roles from t_user_account where username=?"
+		loginSql = "select id,COALESCE(userId, '') AS userId,username,password,roles from t_user_account where lower(username)=lower(?)"
 	}
 
-	e := db.Get(&accountInfo, loginSql, input.Username)
+	e := db.Get(&accountInfo, database.Bind(loginSql), input.Username)
 
-	// 兜底：探测通过但列实际不存在（例如运行期被 DROP）时识别 MySQL 1054，
+	// 兜底：探测通过但列实际不存在（例如运行期被 DROP）时识别 PostgreSQL 42703，
 	// 降级重试一次不带 roles 的 SQL，保证登录绝不 500。
 	if e != nil && database.RoleColumnReady() && database.IsUnknownColumnError(e) {
 		database.MarkRoleColumnMissing()
-		fmt.Println("[warn] [角色] 查询 t_user_account.roles 失败（1054），已降级为无角色模式，" +
+		fmt.Println("[warn] [角色] 查询 t_user_account.roles 失败（42703），已降级为无角色模式，" +
 			database.RoleColumnHint)
-		e = db.Get(&accountInfo, "select id,userId,username,password from t_user_account where username=?", input.Username)
+		e = db.Get(&accountInfo, database.Bind("select id,COALESCE(userId, '') AS userId,username,password from t_user_account where lower(username)=lower(?)"), input.Username)
 	}
 
 	if e != nil || !passwordMatches(accountInfo.Password, input.Password) {

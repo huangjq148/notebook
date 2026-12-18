@@ -31,9 +31,10 @@ export class UserAccountService {
   }
 
   async findByUsername(username: string): Promise<UserAccount | null> {
-    const userAccount = await this.userAccountRepository.findOneBy({
-      username,
-    });
+    const userAccount = await this.userAccountRepository
+      .createQueryBuilder('account')
+      .where('lower(account.username) = lower(:username)', { username })
+      .getOne();
     return userAccount;
   }
 }

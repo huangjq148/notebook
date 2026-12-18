@@ -33,27 +33,6 @@ func envBoolToEnable(value string) string {
 	return "0"
 }
 
-// EnsureDataSyncConfigTable 确保配置表存在
-func EnsureDataSyncConfigTable() error {
-	sql := `
-CREATE TABLE IF NOT EXISTS t_data_sync_config (
-  id int NOT NULL AUTO_INCREMENT,
-  isEnable varchar(1) DEFAULT '0',
-  mailUsername varchar(100) DEFAULT NULL,
-  mailAuthCode varchar(100) DEFAULT NULL,
-  mailFrom varchar(100) DEFAULT NULL,
-  mailTo varchar(100) DEFAULT NULL,
-  mailHost varchar(100) DEFAULT 'smtp.qq.com',
-  mailPort varchar(10) DEFAULT '587',
-  sendHour int DEFAULT 12,
-  updateTime varchar(20) DEFAULT NULL,
-  PRIMARY KEY (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
-
-	_, err := database.DBConn.Exec(sql)
-	return err
-}
-
 // defaultDataSyncConfig 数据库无配置时，使用 .env 作为默认值
 func defaultDataSyncConfig() model.DataSyncConfig {
 	hour := defaultSyncHour
@@ -115,8 +94,8 @@ func SaveDataSyncConfig(cfg model.DataSyncConfig) error {
 
 	if count == 0 {
 		_, err := db.Exec(
-			`insert into t_data_sync_config(id,isEnable,mailUsername,mailAuthCode,mailFrom,mailTo,mailHost,mailPort,sendHour,updateTime)
-			 values(1,?,?,?,?,?,?,?,?,?)`,
+			database.Bind(`insert into t_data_sync_config(id,isEnable,mailUsername,mailAuthCode,mailFrom,mailTo,mailHost,mailPort,sendHour,updateTime)
+			 values(1,?,?,?,?,?,?,?,?,?)`),
 			cfg.IsEnable, cfg.MailUsername, cfg.MailAuthCode, cfg.MailFrom, cfg.MailTo,
 			cfg.MailHost, cfg.MailPort, cfg.SendHour, now,
 		)
@@ -125,7 +104,7 @@ func SaveDataSyncConfig(cfg model.DataSyncConfig) error {
 
 	if cfg.MailAuthCode == "" {
 		_, err := db.Exec(
-			`update t_data_sync_config set isEnable=?,mailUsername=?,mailFrom=?,mailTo=?,mailHost=?,mailPort=?,sendHour=?,updateTime=? where id=1`,
+			database.Bind(`update t_data_sync_config set isEnable=?,mailUsername=?,mailFrom=?,mailTo=?,mailHost=?,mailPort=?,sendHour=?,updateTime=? where id=1`),
 			cfg.IsEnable, cfg.MailUsername, cfg.MailFrom, cfg.MailTo,
 			cfg.MailHost, cfg.MailPort, cfg.SendHour, now,
 		)
@@ -133,7 +112,7 @@ func SaveDataSyncConfig(cfg model.DataSyncConfig) error {
 	}
 
 	_, err := db.Exec(
-		`update t_data_sync_config set isEnable=?,mailUsername=?,mailAuthCode=?,mailFrom=?,mailTo=?,mailHost=?,mailPort=?,sendHour=?,updateTime=? where id=1`,
+		database.Bind(`update t_data_sync_config set isEnable=?,mailUsername=?,mailAuthCode=?,mailFrom=?,mailTo=?,mailHost=?,mailPort=?,sendHour=?,updateTime=? where id=1`),
 		cfg.IsEnable, cfg.MailUsername, cfg.MailAuthCode, cfg.MailFrom, cfg.MailTo,
 		cfg.MailHost, cfg.MailPort, cfg.SendHour, now,
 	)

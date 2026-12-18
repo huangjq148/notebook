@@ -2,8 +2,6 @@ import {
   Entity,
   PrimaryGeneratedColumn,
   Column,
-  CreateDateColumn,
-  UpdateDateColumn,
 } from 'typeorm';
 
 @Entity('t_calculator')
@@ -29,9 +27,9 @@ export class Calculator {
   @Column({ nullable: true })
   updateUser: number;
 
-  @CreateDateColumn({ name: 'createTime', type: 'datetime' })
-  createTime: Date;
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  createTime: string;
 
-  @UpdateDateColumn({ name: 'updateTime', type: 'datetime' })
-  updateTime: Date;
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  updateTime: string;
 }

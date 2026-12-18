@@ -83,7 +83,7 @@ func inventoryQuantity(value string, legacy bool) (*big.Rat, error) {
 func changeInventory(tx *sqlx.Tx, userID string, stockID int, delta *big.Rat) error {
 	const selectQuantity = "SELECT CAST(number AS DECIMAL(22,2)) FROM t_stock WHERE id=? AND createUser=?"
 	var stored sql.NullString
-	err := tx.Get(&stored, selectQuantity+" FOR UPDATE", stockID, userID)
+	err := tx.Get(&stored, database.Bind(selectQuantity+" FOR UPDATE"), stockID, userID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return errStockUnavailable
 	}
@@ -102,11 +102,11 @@ func changeInventory(tx *sqlx.Tx, userID string, stockID int, delta *big.Rat) er
 		return nil
 	}
 	nextQuantity := next.FloatString(2)
-	if _, err := tx.Exec("UPDATE t_stock SET number=? WHERE id=? AND createUser=?", nextQuantity, stockID, userID); err != nil {
+	if _, err := tx.Exec(database.Bind("UPDATE t_stock SET number=? WHERE id=? AND createUser=?"), nextQuantity, stockID, userID); err != nil {
 		return err
 	}
-	// Re-read because FLOAT may silently round away a change for large values.
-	if err := tx.Get(&stored, selectQuantity, stockID, userID); err != nil {
+	// Confirm that the stored decimal quantity matches the calculated balance.
+	if err := tx.Get(&stored, database.Bind(selectQuantity), stockID, userID); err != nil {
 		return err
 	}
 	if !stored.Valid || stored.String != nextQuantity {
@@ -117,7 +117,7 @@ func changeInventory(tx *sqlx.Tx, userID string, stockID int, delta *big.Rat) er
 
 func lockOrder(tx *sqlx.Tx, userID string, id int) (model.Order, error) {
 	var order model.Order
-	err := tx.Get(&order, orderSnapshotSQL+" FOR UPDATE", id, userID)
+	err := tx.Get(&order, database.Bind(orderSnapshotSQL+" FOR UPDATE"), id, userID)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = errOrderNotFound
 	}
@@ -135,14 +135,12 @@ func CreateOrder(c *fiber.Ctx) error {
 
 	// Ordinary orders have no inventory to change.
 	if order.StockId == 0 {
-		result, err := database.CreateWith(c, database.DBConn, "t_order", order)
+		id, err := database.CreateWith(c, database.DBConn, "t_order", order)
 		if err != nil {
 			return orderWriteError(c, err, "创建订单失败")
 		}
-		if id, err := result.LastInsertId(); err == nil {
-			order.Id = int(id)
-			oplog.SetTargetID(c, id)
-		}
+		order.Id = int(id)
+		oplog.SetTargetID(c, id)
 		oplog.SetSnapshot(c, nil, order)
 		return c.JSON(response.Success(nil, "创建成功"))
 	}
@@ -186,11 +184,7 @@ func CreateOrder(c *fiber.Ctx) error {
 		if err := changeInventory(tx, userID, order.StockId, quantity.Neg(quantity)); err != nil {
 			return err
 		}
-		result, err := database.CreateWith(c, tx, "t_order", order)
-		if err != nil {
-			return err
-		}
-		id, err := result.LastInsertId()
+		id, err := database.CreateWith(c, tx, "t_order", order)
 		if err != nil {
 			return err
 		}
@@ -248,7 +242,7 @@ func removeOrder(c *fiber.Ctx, requireStock bool) error {
 		} else if requireStock {
 			return errStockOrderRequired
 		}
-		_, err = tx.Exec("DELETE FROM t_order WHERE id=? AND createUser=?", id, userID)
+		_, err = tx.Exec(database.Bind("DELETE FROM t_order WHERE id=? AND createUser=?"), id, userID)
 		return err
 	})
 	if err != nil {
@@ -306,7 +300,7 @@ func UpdateOrder(c *fiber.Ctx) error {
 		if err := database.UpdateOwned(c, tx, "t_order", order); err != nil {
 			return err
 		}
-		return tx.Get(&after, orderSnapshotSQL, id, userID)
+		return tx.Get(&after, database.Bind(orderSnapshotSQL), id, userID)
 	})
 	if err != nil {
 		return orderWriteError(c, err, "订单修改失败")

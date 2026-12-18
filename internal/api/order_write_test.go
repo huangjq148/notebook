@@ -14,10 +14,10 @@ import (
 	"hjq-notebook/internal/database"
 	"hjq-notebook/migrations"
 
-	"github.com/go-sql-driver/mysql"
+	"context"
 	"github.com/gofiber/fiber/v2"
 	"github.com/golang-jwt/jwt"
-	"github.com/jmoiron/sqlx"
+	"net/url"
 )
 
 func TestInventoryQuantity(t *testing.T) {
@@ -45,14 +45,16 @@ func TestInventoryQuantity(t *testing.T) {
 	}
 }
 
-func TestStockOrderTransactionsMySQL(t *testing.T) {
-	socket := os.Getenv("NOTEBOOK_ORDER_TEST_MYSQL_SOCKET")
-	if socket == "" {
-		t.Skip("set NOTEBOOK_ORDER_TEST_MYSQL_SOCKET to a disposable local MySQL instance")
+func TestStockOrderTransactionsPostgres(t *testing.T) {
+	dsn := os.Getenv("NOTEBOOK_ORDER_TEST_POSTGRES_URL")
+	if dsn == "" {
+		t.Skip("set NOTEBOOK_ORDER_TEST_POSTGRES_URL to a disposable local PostgreSQL instance")
 	}
-	cfg := mysql.NewConfig()
-	cfg.User, cfg.Net, cfg.Addr = "root", "unix", socket
-	server, err := sqlx.Connect("mysql", cfg.FormatDSN())
+	testURL, err := url.Parse(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, err := database.OpenPostgres(dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,16 +64,17 @@ func TestStockOrderTransactionsMySQL(t *testing.T) {
 	if _, err := rand.Read(random[:]); err != nil {
 		t.Fatal(err)
 	}
-	cfg.DBName = "notebook_order_test_" + hex.EncodeToString(random[:])
-	if _, err := server.Exec("CREATE DATABASE " + cfg.DBName); err != nil {
+	dbName := "notebook_order_test_" + hex.EncodeToString(random[:])
+	testURL.Path = "/" + dbName
+	if _, err := server.Exec("CREATE DATABASE " + dbName); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if _, err := server.Exec("DROP DATABASE " + cfg.DBName); err != nil {
+		if _, err := server.Exec("DROP DATABASE " + dbName); err != nil {
 			t.Error(err)
 		}
 	})
-	db, err := sqlx.Connect("mysql", cfg.FormatDSN())
+	db, err := database.OpenPostgres(testURL.String())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +82,8 @@ func TestStockOrderTransactionsMySQL(t *testing.T) {
 	original := database.DBConn
 	database.DBConn = db
 	t.Cleanup(func() { database.DBConn = original })
-	if err := database.EnsureSchema(); err != nil {
+	t.Setenv("ADMIN_INIT_PASSWORD", "postgres-test-password")
+	if err := migrations.Up(context.Background(), db.DB); err != nil {
 		t.Fatal(err)
 	}
 	exec := func(query string) {
@@ -88,11 +92,8 @@ func TestStockOrderTransactionsMySQL(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	receiptSchema, err := migrations.FS.ReadFile("0004_order_batch.up.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	exec(string(receiptSchema))
+	exec(`CREATE FUNCTION fail_write() RETURNS trigger LANGUAGE plpgsql
+		AS $$ BEGIN RAISE EXCEPTION 'test write failure'; END $$`)
 	exec("INSERT INTO t_stock (id, name, number, createUser) VALUES (1,'测试库存',10,7),(2,'其他账户库存',10,8),(3,'大库存',1000000,7)")
 
 	t.Setenv("SECRET", "test-token-key")
@@ -195,7 +196,7 @@ func TestStockOrderTransactionsMySQL(t *testing.T) {
 		t.Helper()
 		var got string
 		var count int
-		if err := db.Get(&got, "SELECT CAST(number AS DECIMAL(22,2)) FROM t_stock WHERE id=?", id); err != nil {
+		if err := db.Get(&got, "SELECT CAST(number AS DECIMAL(22,2)) FROM t_stock WHERE id=$1", id); err != nil {
 			t.Fatal(err)
 		}
 		if err := db.Get(&count, "SELECT COUNT(*) FROM t_order"); err != nil {
@@ -209,14 +210,20 @@ func TestStockOrderTransactionsMySQL(t *testing.T) {
 		return request("POST", "/order", `{"name":"测试","number":"`+quantity+`","stockId":`+stockID+`}`)
 	}
 
-	exec("CREATE TRIGGER fail_order_insert BEFORE INSERT ON t_order FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'test insert failure'")
+	exec("CREATE TRIGGER fail_order_insert BEFORE INSERT ON t_order FOR EACH ROW EXECUTE FUNCTION fail_write()")
 	verify(create("1", "6"), "error")
 	assertStock(1, "10.00", 0)
-	exec("DROP TRIGGER fail_order_insert")
+	exec("DROP TRIGGER fail_order_insert ON t_order")
 
 	verify(create("2", "1"), "error")
 	assertStock(2, "10.00", 0)
-	verify(create("3", "0.01"), "error")
+	verify(create("3", "0.01"), "success")
+	assertStock(3, "999999.99", 1)
+	var largeStockOrderID int
+	if err := db.Get(&largeStockOrderID, "SELECT id FROM t_order WHERE stockid=3"); err != nil {
+		t.Fatal(err)
+	}
+	verify(request("DELETE", "/order/revoke/stock/"+strconv.Itoa(largeStockOrderID), ""), "success")
 	assertStock(3, "1000000.00", 0)
 
 	ship := func() outcome { return create("1", "6") }
@@ -232,30 +239,30 @@ func TestStockOrderTransactionsMySQL(t *testing.T) {
 	edit := func(quantity string) outcome {
 		return request("PATCH", "/order/"+idText, `{"id":`+idText+`,"number":"`+quantity+`"}`)
 	}
-	exec("CREATE TRIGGER fail_order_edit BEFORE UPDATE ON t_order FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'test update failure'")
+	exec("CREATE TRIGGER fail_order_edit BEFORE UPDATE ON t_order FOR EACH ROW EXECUTE FUNCTION fail_write()")
 	verify(edit("8"), "error")
 	assertStock(1, "4.00", 1)
-	exec("DROP TRIGGER fail_order_edit")
+	exec("DROP TRIGGER fail_order_edit ON t_order")
 	verify(edit("8"), "success")
 	verify(edit("10.01"), "error")
 	assertStock(1, "2.00", 1)
 
 	revoke := func() outcome { return request("DELETE", "/order/revoke/stock/"+idText, "") }
 	remove := func() outcome { return request("DELETE", "/order/"+idText, "") }
-	exec("CREATE TRIGGER fail_order_delete BEFORE DELETE ON t_order FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'test delete failure'")
+	exec("CREATE TRIGGER fail_order_delete BEFORE DELETE ON t_order FOR EACH ROW EXECUTE FUNCTION fail_write()")
 	verify(revoke(), "error")
 	assertStock(1, "2.00", 1)
-	exec("DROP TRIGGER fail_order_delete")
+	exec("DROP TRIGGER fail_order_delete ON t_order")
 	verifySingleSuccess(concurrent(revoke, remove))
 	assertStock(1, "10.00", 0)
 	requestID := "0123456789abcdef0123456789abcdef"
 	submit := func(quantity string) outcome {
 		return request("POST", "/order", `{"name":"重试测试","number":"`+quantity+`","stockId":1}`, requestID)
 	}
-	exec("CREATE TRIGGER fail_order_receipt BEFORE UPDATE ON t_order_batch FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'test receipt failure'")
+	exec("CREATE TRIGGER fail_order_receipt BEFORE UPDATE ON t_order_batch FOR EACH ROW EXECUTE FUNCTION fail_write()")
 	verify(submit("9"), "error")
 	assertStock(1, "10.00", 0)
-	exec("DROP TRIGGER fail_order_receipt")
+	exec("DROP TRIGGER fail_order_receipt ON t_order_batch")
 
 	resubmit := func() outcome { return submit("10") }
 	first, second := concurrent(resubmit, resubmit)

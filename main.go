@@ -50,19 +50,10 @@ func main() {
 		log.Fatal("启动时数据库迁移失败：", err)
 	}
 
-	if err := database.EnsureSchema(); err != nil {
-		log.Println("[warn] ensure schema fail:", err)
-	}
-
 	// 角色：探测 t_user_account.roles 是否存在（老库可能没有）。
 	// 探测失败/缺列只打醒目 warn 并降级（操作日志对所有人 403），绝不阻断启动。
 	database.EnsureRoleSupport()
 
-	// 操作日志：兜底建表（IF NOT EXISTS，不影响已有库）+ 启动异步写入器。
-	// 建表失败只打 warn，不阻断启动，更不能 panic。
-	if err := database.EnsureOperationLogSchema(); err != nil {
-		log.Println("[warn] ensure operation log schema fail:", err)
-	}
 	oplog.Start()
 
 	// 接口统一挂载在 /api 下

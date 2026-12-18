@@ -24,11 +24,6 @@ func RunDataSyncMail() error {
 //
 // 配置可以在设置页随时修改，无需重启服务。
 func StartDataSyncMailScheduler() {
-	if err := EnsureDataSyncConfigTable(); err != nil {
-		log.Println("[数据同步邮件] 初始化配置表失败:", err)
-		return
-	}
-
 	log.Println("[数据同步邮件] 定时任务已启动，按数据库配置执行")
 
 	go func() {

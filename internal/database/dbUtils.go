@@ -1,7 +1,6 @@
 package database
 
 import (
-	"database/sql"
 	"errors"
 	"fmt"
 	"hjq-notebook/internal/utils"
@@ -38,9 +37,9 @@ func Create(c *fiber.Ctx, tableName string, data interface{}) error {
 	return err
 }
 
-func CreateWith(c *fiber.Ctx, executor sqlx.Execer, tableName string, data interface{}) (sql.Result, error) {
+func CreateWith(c *fiber.Ctx, executor sqlx.Queryer, tableName string, data interface{}) (int64, error) {
 	if tableName == "" {
-		return nil, errors.New("tableName 不能为空")
+		return 0, errors.New("tableName 不能为空")
 	}
 
 	userId := utils.GetUserId(c)
@@ -49,7 +48,7 @@ func CreateWith(c *fiber.Ctx, executor sqlx.Execer, tableName string, data inter
 	// 解析请求体为 map
 	dataMap := make(map[string]interface{})
 	if err := c.BodyParser(&dataMap); err != nil {
-		return nil, fmt.Errorf("解析请求体失败: %w", err)
+		return 0, fmt.Errorf("解析请求体失败: %w", err)
 	}
 
 	t := reflect.TypeOf(data)
@@ -83,15 +82,14 @@ func CreateWith(c *fiber.Ctx, executor sqlx.Execer, tableName string, data inter
 	placeholders = append(placeholders, "?", "?")
 	values = append(values, now, userId)
 
-	sql := fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)",
+	sql := fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s) RETURNING id",
 		tableName, strings.Join(cols, ","), strings.Join(placeholders, ","))
 
-	result, err := executor.Exec(sql, values...)
-	if err != nil {
-		return nil, fmt.Errorf("插入失败: %w", err)
+	var id int64
+	if err := sqlx.Get(executor, &id, Bind(sql), values...); err != nil {
+		return 0, fmt.Errorf("插入失败: %w", err)
 	}
-
-	return result, nil
+	return id, nil
 }
 
 // -----------------------------------------------------------------------------
@@ -129,7 +127,7 @@ func UpdateEntity(c *fiber.Ctx, tableName string, data interface{}) (interface{}
 
 	sql := fmt.Sprintf("UPDATE %s SET %s WHERE id=? AND createUser=?", tableName, strings.Join(sets, ","))
 
-	if _, err := DBConn.Exec(sql, values...); err != nil {
+	if _, err := DBConn.Exec(Bind(sql), values...); err != nil {
 		return nil, fmt.Errorf("更新失败: %w", err)
 	}
 	return nil, nil
@@ -196,7 +194,7 @@ func update(c *fiber.Ctx, executor sqlx.Execer, tableName string, data interface
 		values = append(values, userId)
 	}
 
-	if _, err := executor.Exec(sql, values...); err != nil {
+	if _, err := executor.Exec(Bind(sql), values...); err != nil {
 		return fmt.Errorf("更新失败: %w", err)
 	}
 
@@ -233,7 +231,7 @@ func GenerateSql(c *fiber.Ctx, data interface{}) (string, string, []interface{})
 
 		switch op {
 		case "like":
-			whereParts = append(whereParts, fmt.Sprintf("%s LIKE ?", dbTag))
+			whereParts = append(whereParts, fmt.Sprintf("%s ILIKE ?", dbTag))
 			values = append(values, "%"+val+"%")
 		case "=", "<=", ">=":
 			whereParts = append(whereParts, fmt.Sprintf("%s %s ?", dbTag, op))
@@ -264,30 +262,30 @@ func GeneratePageSql(c *fiber.Ctx) string {
 	}
 
 	offset := (current - 1) * pageSize
-	return fmt.Sprintf(" LIMIT %d,%d", offset, pageSize)
+	return fmt.Sprintf(" LIMIT %d OFFSET %d", pageSize, offset)
 }
 
 // -----------------------------------------------------------------------------
 // QueryPage
 // -----------------------------------------------------------------------------
-func QueryPage(c *fiber.Ctx, queryResult interface{}, data interface{}) (interface{}, error) {
+func QueryPage(c *fiber.Ctx, queryResult interface{}, columns string, data interface{}) (interface{}, error) {
 	userId := utils.GetUserId(c)
 	db := DBConn
 
 	tableName, whereSql, args := GenerateSql(c, data)
 	pageSql := GeneratePageSql(c)
-	orderSql := " ORDER BY createTime DESC"
+	orderSql := " ORDER BY createTime DESC NULLS LAST"
 
-	sql := fmt.Sprintf("SELECT * FROM %s WHERE createUser=? %s%s%s", tableName, whereSql, orderSql, pageSql)
+	sql := fmt.Sprintf("SELECT %s FROM %s WHERE createUser=? %s%s%s", columns, tableName, whereSql, orderSql, pageSql)
 	args = append([]interface{}{userId}, args...)
 
-	if err := db.Select(queryResult, sql, args...); err != nil {
+	if err := db.Select(queryResult, Bind(sql), args...); err != nil {
 		return nil, fmt.Errorf("查询失败: %w", err)
 	}
 
 	var total int
 	countSql := fmt.Sprintf("SELECT COUNT(1) FROM %s WHERE createUser=? %s", tableName, whereSql)
-	if err := db.Get(&total, countSql, args...); err != nil {
+	if err := db.Get(&total, Bind(countSql), args...); err != nil {
 		return nil, fmt.Errorf("统计失败: %w", err)
 	}
 
@@ -300,7 +298,7 @@ func QueryPage(c *fiber.Ctx, queryResult interface{}, data interface{}) (interfa
 func DeleteById(c *fiber.Ctx, tableName, id string) error {
 	userId := utils.GetUserId(c)
 	sql := fmt.Sprintf("DELETE FROM %s WHERE createUser=? AND id=?", tableName)
-	if _, err := DBConn.Exec(sql, userId, id); err != nil {
+	if _, err := DBConn.Exec(Bind(sql), userId, id); err != nil {
 		return fmt.Errorf("删除失败: %w", err)
 	}
 	return nil
@@ -312,7 +310,7 @@ func DeleteById(c *fiber.Ctx, tableName, id string) error {
 func GetById(c *fiber.Ctx, tableName string, id int, data interface{}) error {
 	userId := utils.GetUserId(c)
 	sql := fmt.Sprintf("SELECT * FROM %s WHERE id=? AND createUser=?", tableName)
-	if err := DBConn.Get(data, sql, id, userId); err != nil {
+	if err := DBConn.Get(data, Bind(sql), id, userId); err != nil {
 		return errors.New("查找不到数据")
 	}
 	return nil
@@ -322,14 +320,14 @@ func GetById(c *fiber.Ctx, tableName string, id int, data interface{}) error {
 // QueryObjectBySql / QueryListBySql
 // -----------------------------------------------------------------------------
 func QueryObjectBySql(sql string, data interface{}, conditions ...interface{}) error {
-	if err := DBConn.Get(data, sql, conditions...); err != nil {
+	if err := DBConn.Get(data, Bind(sql), conditions...); err != nil {
 		return errors.New("查找不到数据")
 	}
 	return nil
 }
 
 func QueryListBySql(sql string, data interface{}, conditions ...interface{}) error {
-	if err := DBConn.Select(data, sql, conditions...); err != nil {
+	if err := DBConn.Select(data, Bind(sql), conditions...); err != nil {
 		return errors.New("查找不到数据")
 	}
 	return nil
