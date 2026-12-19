@@ -27,7 +27,7 @@ const (
 // QueryOperationLogList 分页查询操作日志
 //
 // 查询参数：page/current（默认 1）、pageSize（默认 20，最大 200）、module、action、
-// userId、keyword（匹配 userName/targetId/path）、startTime、endTime（YYYY-MM-DD HH:mm:ss）
+// userId、userName、keyword（匹配 userName/targetId/path）、startTime、endTime（YYYY-MM-DD HH:mm:ss）
 func QueryOperationLogList(c *fiber.Ctx) error {
 	if database.DBConn == nil {
 		return c.JSON(response.Error("数据库未连接"))
@@ -94,7 +94,7 @@ func GetOperationLogById(c *fiber.Ctx) error {
 	return c.JSON(response.Success(item, "查询成功"))
 }
 
-// QueryOperationLogOptions 返回筛选用的模块 / 动作枚举
+// QueryOperationLogOptions 返回筛选用的模块 / 动作 / 操作人枚举
 func QueryOperationLogOptions(c *fiber.Ctx) error {
 	modules := []fiber.Map{
 		{"value": "order", "label": "订单"},
@@ -121,9 +121,28 @@ func QueryOperationLogOptions(c *fiber.Ctx) error {
 		{"value": "other", "label": "其他"},
 	}
 
+	// 操作人选项包含所有账号以及历史日志中出现过的用户名，供管理员筛选任意用户。
+	users := []struct {
+		Value string `db:"value" json:"value"`
+		Label string `db:"label" json:"label"`
+	}{}
+	if database.DBConn != nil {
+		err := database.DBConn.Select(&users, `SELECT value, label FROM (
+			SELECT DISTINCT username AS value, username AS label FROM (
+				SELECT COALESCE(username, '') AS username FROM t_user_account
+				UNION ALL
+				SELECT COALESCE(username, '') AS username FROM t_operation_log
+			) all_users WHERE username <> ''
+		) options ORDER BY lower(value)`)
+		if err != nil {
+			return c.JSON(response.Error("查询操作人列表失败: " + err.Error()))
+		}
+	}
+
 	return c.JSON(response.Success(fiber.Map{
 		"module": modules,
 		"action": actions,
+		"users":  users,
 	}, "查询成功"))
 }
 
@@ -144,6 +163,11 @@ func buildOperationLogWhere(c *fiber.Ctx) (string, []interface{}) {
 
 	if v := strings.TrimSpace(c.Query("userId")); v != "" {
 		conditions = append(conditions, "userId=?")
+		args = append(args, v)
+	}
+
+	if v := strings.TrimSpace(c.Query("userName")); v != "" {
+		conditions = append(conditions, "lower(userName)=lower(?)")
 		args = append(args, v)
 	}
 

@@ -1,5 +1,5 @@
 import { MenuFoldOutlined, MenuUnfoldOutlined, MobileOutlined, UserOutlined } from '@ant-design/icons';
-import { Button, Dropdown, List, Modal, Space, Tag, theme } from 'antd';
+import { Button, Dropdown, List, Modal, Space, Tag, theme, type MenuProps } from 'antd';
 import { Header } from 'antd/es/layout/layout';
 import React, { useEffect, useState } from 'react';
 import styles from './index.module.less';
@@ -9,6 +9,7 @@ import { getTokenList } from '@/utils';
 import { setToken, deleteCatchToken } from '@/utils';
 import { getViewMode, isMobileDevice, setViewMode } from '@/utils/device';
 import ChangePasswordModal from '@/components/ChangePasswordModal';
+import VersionInfo from '@/components/VersionInfo';
 import { rolesFromToken, setRoles } from '@/utils/auth';
 
 const LayoutHeader = (props: { collapsed: boolean; setCollapsed: (val: boolean) => void }) => {
@@ -75,7 +76,7 @@ const LayoutHeader = (props: { collapsed: boolean; setCollapsed: (val: boolean) 
   };
 
   const UserInfo = () => {
-    const items = [
+    const items: MenuProps['items'] = [
       {
         label: (
           <span
@@ -109,6 +110,12 @@ const LayoutHeader = (props: { collapsed: boolean; setCollapsed: (val: boolean) 
         label: '修改密码',
         key: 'change-password',
         onClick: () => setPasswordModalOpen(true),
+      },
+      { type: 'divider' },
+      {
+        label: <VersionInfo />,
+        key: 'version-info',
+        disabled: true,
       },
       {
         label: <div onClick={logout}>退出</div>,

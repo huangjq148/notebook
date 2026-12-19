@@ -3,6 +3,7 @@ package api
 import (
 	"crypto/subtle"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -97,6 +98,10 @@ func Login(c *fiber.Ctx) error {
 	t, err := token.SignedString([]byte(config.Config("SECRET")))
 	if err != nil {
 		return c.SendStatus(fiber.StatusInternalServerError)
+	}
+	if _, err := db.Exec(database.Bind("UPDATE t_user_account SET last_active_time = ? WHERE id = ?"),
+		utils.GetNow(), accountInfo.Id); err != nil {
+		log.Printf("更新登录账号最后活动时间失败: %v", err)
 	}
 	return c.JSON(fiber.Map{"status": "success", "data": fiber.Map{"userId": userId, "access_token": t, "roles": roles}})
 }

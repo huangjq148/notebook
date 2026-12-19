@@ -8,6 +8,7 @@ export interface ManagedUser {
   disabled: boolean;
   hasProfile: boolean;
   isCurrent: boolean;
+  lastActiveTime: string;
 }
 
 type Role = 'user' | 'admin';

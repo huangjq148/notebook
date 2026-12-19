@@ -15,6 +15,7 @@ import styles from './index.module.less';
 const { RangePicker } = DatePicker;
 
 type DraftFilters = {
+  userName?: string;
   module?: string;
   action?: string;
   keyword?: string;
@@ -25,6 +26,9 @@ type DraftFilters = {
 const buildConditions = (draft: DraftFilters): Record<string, unknown> => {
   const conditions: Record<string, unknown> = {};
 
+  if (draft.userName) {
+    conditions.userName = draft.userName;
+  }
   if (draft.module) {
     conditions.module = draft.module;
   }
@@ -45,6 +49,7 @@ const buildConditions = (draft: DraftFilters): Record<string, unknown> => {
 const OperationLog = () => {
   const [moduleOptions, setModuleOptions] = useState<OperationLogOption[]>([]);
   const [actionOptions, setActionOptions] = useState<OperationLogOption[]>([]);
+  const [userOptions, setUserOptions] = useState<OperationLogOption[]>([]);
   const [draft, setDraft] = useState<DraftFilters>({});
   const [conditions, setConditions] = useState<Record<string, unknown>>({});
   const [detailId, setDetailId] = useState<number>();
@@ -62,6 +67,7 @@ const OperationLog = () => {
       .then((options) => {
         setModuleOptions(options?.module ?? []);
         setActionOptions(options?.action ?? []);
+        setUserOptions(options?.users ?? []);
       })
       .catch(() => {
         // 枚举拉取失败不影响列表查询，错误提示由全局拦截器处理
@@ -139,12 +145,7 @@ const OperationLog = () => {
       title: '结果',
       dataIndex: 'success',
       width: 90,
-      render: (value: number) =>
-        value === 1 ? (
-          <Tag color="success">成功</Tag>
-        ) : (
-          <Tag color="error">失败</Tag>
-        ),
+      render: (value: number) => (value === 1 ? <Tag color="success">成功</Tag> : <Tag color="error">失败</Tag>),
     },
     {
       title: '耗时',
@@ -183,6 +184,19 @@ const OperationLog = () => {
               onChange={(dates) => {
                 setDraft((prev) => ({ ...prev, range: (dates as [Dayjs, Dayjs] | null) ?? undefined }));
               }}
+            />
+          </Space>
+          <Space size={8}>
+            <span className={styles.filterLabel}>操作人</span>
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="全部用户"
+              style={{ width: 150 }}
+              value={draft.userName}
+              options={userOptions}
+              onChange={(value) => setDraft((prev) => ({ ...prev, userName: value }))}
             />
           </Space>
           <Space size={8}>

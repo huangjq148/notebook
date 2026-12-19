@@ -40,6 +40,7 @@ export type OperationLogOption = {
 export type OperationLogOptions = {
   module: OperationLogOption[];
   action: OperationLogOption[];
+  users?: OperationLogOption[];
 };
 
 // 分页查询操作日志

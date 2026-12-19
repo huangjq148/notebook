@@ -19,6 +19,8 @@
 
 在项目根目录执行 `docker build -t web .`
 
+构建时间随前端产物写入。使用 `sh build.sh` 构建镜像时会自动写入 Git 提交号。通过 Compose 构建时，可执行 `docker compose build --build-arg APP_BUILD_COMMIT="$(git rev-parse HEAD)"` 写入提交号。
+
 # 使用 docker-compose 启动
 
 - 构建服务 `docker-compose build`

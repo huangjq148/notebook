@@ -17,6 +17,7 @@ import { useImageExport } from './useImageExport';
 import styles from './Home.module.less';
 import { setViewMode } from '@/utils/device';
 import ChangePasswordModal from '@/components/ChangePasswordModal';
+import VersionInfo from '@/components/VersionInfo';
 
 const PAGE_SIZE = 20;
 const WEEK = 6;
@@ -100,8 +101,14 @@ const Home = () => {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
   const { text: toastText, show: showToast } = useToast();
-  const { preview, busy: exporting, saving, open: openPreview, close: closePreview, save: saveImage } =
-    useImageExport(showToast);
+  const {
+    preview,
+    busy: exporting,
+    saving,
+    open: openPreview,
+    close: closePreview,
+    save: saveImage,
+  } = useImageExport(showToast);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   // 收起态的当前值（见文件顶部 COMPACT_* 的说明）
@@ -159,8 +166,12 @@ const Home = () => {
   const query = useMemo(() => ({ ...rangeQuery, ...(search ? { keyword: search } : {}) }), [rangeQuery, search]);
   const filteredTotal = listTotal?.query === query ? listTotal.total : undefined;
   const total = filteredTotal ?? 0;
-  const { summary, loading: summaryLoading, failed: summaryFailed, refresh: loadSummary } =
-    useOrderStatistics(query, filteredTotal);
+  const {
+    summary,
+    loading: summaryLoading,
+    failed: summaryFailed,
+    refresh: loadSummary,
+  } = useOrderStatistics(query, filteredTotal);
 
   const activeQuery = useRef(query);
   const requestSeq = useRef(0);
@@ -472,13 +483,23 @@ const Home = () => {
         variant="home"
         compact={compact}
         title={selectMode ? `已选 ${selectedIds.length} 条` : '我的订单'}
-        subtitle={selectMode ? '点选要导出的订单，也可以长按任意一条进入' : `${dayjs().format('M 月 D 日')} · ${weekday}`}
+        subtitle={
+          selectMode ? '点选要导出的订单，也可以长按任意一条进入' : `${dayjs().format('M 月 D 日')} · ${weekday}`
+        }
         draftCount={selectMode ? 0 : draftCount}
         onDraftClick={selectMode ? undefined : () => navigate('/mobile/orders/drafts')}
         onExport={selectMode ? undefined : () => enterSelect()}
         canExport={orders.length > 0}
         onGoDesktop={selectMode ? undefined : goDesktop}
-        onChangePassword={selectMode ? undefined : () => setPasswordModalOpen(true)}
+        accountItems={
+          selectMode
+            ? undefined
+            : [
+                { key: 'change-password', label: '修改密码', onClick: () => setPasswordModalOpen(true) },
+                { type: 'divider' },
+                { key: 'version-info', label: <VersionInfo />, disabled: true },
+              ]
+        }
         right={
           selectMode ? (
             <button type="button" className={styles.barText} onClick={exitSelect}>
@@ -490,56 +511,58 @@ const Home = () => {
 
       {/* 汇总卡留在滚动区外：往下翻时它只会收窄，不会跟着滚走 */}
       <section className={classNames(styles.summary, compact && styles.summaryCompact)}>
-          <div className={styles.segRow}>
-            <div className={styles.seg}>
-              {RANGES.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  className={range === item.key ? styles.segOn : ''}
-                  aria-pressed={range === item.key}
-                  onClick={() => setRange(item.key)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-            <span className={styles.segCap}>{search ? '搜索结果 · 含费用合计' : `${RANGE_CAPTION[range]} · 含费用`}</span>
+        <div className={styles.segRow}>
+          <div className={styles.seg}>
+            {RANGES.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                className={range === item.key ? styles.segOn : ''}
+                aria-pressed={range === item.key}
+                onClick={() => setRange(item.key)}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
-          {summaryLoading && !failedPage?.replace && <span role="status">汇总加载中…</span>}
-          {summaryFailed && (
-            <button type="button" className={styles.stateButton} onClick={loadSummary}>汇总加载失败，重试</button>
-          )}
-          {summary && (
-            <>
-              <div className={styles.amount}>
-                <span className={styles.cur}>¥</span>
-                {amount.integer}
-                <span className={styles.dec}>.{amount.decimal}</span>
-                {/* 收起态没有下面的 meta 行，单数件数挪到这里，信息不丢 */}
-                <span className={styles.amountCount}>
-                  {summary.orderCount} 条 · {pieces} 件
-                </span>
+          <span className={styles.segCap}>{search ? '搜索结果 · 含费用合计' : `${RANGE_CAPTION[range]} · 含费用`}</span>
+        </div>
+        {summaryLoading && !failedPage?.replace && <span role="status">汇总加载中…</span>}
+        {summaryFailed && (
+          <button type="button" className={styles.stateButton} onClick={loadSummary}>
+            汇总加载失败，重试
+          </button>
+        )}
+        {summary && (
+          <>
+            <div className={styles.amount}>
+              <span className={styles.cur}>¥</span>
+              {amount.integer}
+              <span className={styles.dec}>.{amount.decimal}</span>
+              {/* 收起态没有下面的 meta 行，单数件数挪到这里，信息不丢 */}
+              <span className={styles.amountCount}>
+                {summary.orderCount} 条 · {pieces} 件
+              </span>
+            </div>
+            <div className={styles.meta}>
+              <div>
+                <b>{summary.orderCount}</b>
+                <span>条</span>
               </div>
-              <div className={styles.meta}>
-                <div>
-                  <b>{summary.orderCount}</b>
-                  <span>条</span>
-                </div>
-                <div>
-                  <b>{pieces}</b>
-                  <span>件</span>
-                </div>
-                <div className={profitValue.isNegative() ? styles.metaNegative : styles.metaHighlight}>
-                  <b>
-                    {profitValue.isNegative() ? '−' : ''}¥{formatAmount(profitValue.abs().toFixed(2))}
-                  </b>
-                  <span>毛利</span>
-                </div>
+              <div>
+                <b>{pieces}</b>
+                <span>件</span>
               </div>
-            </>
-          )}
-        </section>
+              <div className={profitValue.isNegative() ? styles.metaNegative : styles.metaHighlight}>
+                <b>
+                  {profitValue.isNegative() ? '−' : ''}¥{formatAmount(profitValue.abs().toFixed(2))}
+                </b>
+                <span>毛利</span>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
 
       <div className={styles.scroll} ref={scrollRef}>
         <div className={styles.search}>

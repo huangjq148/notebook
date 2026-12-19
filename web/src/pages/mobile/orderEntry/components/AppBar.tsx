@@ -1,4 +1,5 @@
-import { LockOutlined } from '@ant-design/icons';
+import { UserOutlined } from '@ant-design/icons';
+import { Dropdown, type MenuProps } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { BackIcon, DesktopIcon, DraftIcon, ExportIcon } from './icons';
 import styles from './AppBar.module.less';
@@ -19,7 +20,7 @@ type AppBarProps = {
   canExport?: boolean;
   /** 首页：切到电脑版 */
   onGoDesktop?: () => void;
-  onChangePassword?: () => void;
+  accountItems?: MenuProps['items'];
   /** 首页：列表滚动后收起副标题、标题降级，把高度还给内容 */
   compact?: boolean;
 };
@@ -44,7 +45,7 @@ const AppBar = ({
   onExport,
   canExport = true,
   onGoDesktop,
-  onChangePassword,
+  accountItems,
   compact = false,
 }: AppBarProps) => {
   const navigate = useNavigate();
@@ -84,10 +85,12 @@ const AppBar = ({
             </button>
           ) : null}
 
-          {onChangePassword ? (
-            <button type="button" className={styles.iconButton} aria-label="修改密码" onClick={onChangePassword}>
-              <LockOutlined style={{ fontSize: 20 }} />
-            </button>
+          {accountItems?.length ? (
+            <Dropdown menu={{ items: accountItems }} trigger={['click']} placement="bottomRight">
+              <button type="button" className={styles.iconButton} aria-label="账号菜单" aria-haspopup="menu">
+                <UserOutlined style={{ fontSize: 20 }} />
+              </button>
+            </Dropdown>
           ) : null}
 
           {right}

@@ -7,6 +7,7 @@ import {
 } from '@/services/accountManagement';
 import { parseRoles } from '@/utils/auth';
 import { Button, Card, Form, Input, Modal, Select, Space, Switch, Table, Tag, message } from 'antd';
+import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 
 type Editor = { mode: 'create' } | { mode: 'edit' | 'reset'; user: ManagedUser };
@@ -107,7 +108,7 @@ export default function UserManagement() {
         loading={loading}
         dataSource={shownUsers}
         pagination={{ defaultPageSize: 10, showSizeChanger: true }}
-        scroll={{ x: 640 }}
+        scroll={{ x: 800 }}
         columns={[
           {
             title: '用户名',
@@ -122,6 +123,12 @@ export default function UserManagement() {
           { title: '姓名', dataIndex: 'realname', render: (value: string) => value || '—' },
           { title: '角色', render: (_, user) => (isAdmin(user) ? <Tag color="blue">管理员</Tag> : '普通用户') },
           { title: '状态', render: (_, user) => (user.disabled ? <Tag>已停用</Tag> : <Tag color="green">已启用</Tag>) },
+          {
+            title: '最后活动时间',
+            dataIndex: 'lastActiveTime',
+            width: 170,
+            render: (value: string) => (value ? dayjs(value).format('YYYY-MM-DD HH:mm:ss') : '—'),
+          },
           {
             title: '操作',
             render: (_, user) => (

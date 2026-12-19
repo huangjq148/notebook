@@ -13,7 +13,8 @@ RUN npm config set registry https://registry.npmmirror.com \
     && npm install -g pnpm@8 \
     && pnpm install
 COPY web/ ./
-RUN pnpm build
+ARG APP_BUILD_COMMIT
+RUN APP_BUILD_COMMIT="$APP_BUILD_COMMIT" pnpm build
 
 # ---------- 2. 后端构建 ----------
 FROM golang:1.20 AS go_builder

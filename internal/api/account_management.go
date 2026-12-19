@@ -61,20 +61,22 @@ func ChangePassword(c *fiber.Ctx) error {
 }
 
 type managedUser struct {
-	ID         int    `db:"id" json:"id"`
-	Username   string `db:"username" json:"username"`
-	RealName   string `db:"realname" json:"realname"`
-	Roles      string `db:"roles" json:"roles"`
-	Disabled   bool   `db:"disabled" json:"disabled"`
-	HasProfile bool   `db:"has_profile" json:"hasProfile"`
-	IsCurrent  bool   `db:"is_current" json:"isCurrent"`
+	ID             int    `db:"id" json:"id"`
+	Username       string `db:"username" json:"username"`
+	RealName       string `db:"realname" json:"realname"`
+	Roles          string `db:"roles" json:"roles"`
+	Disabled       bool   `db:"disabled" json:"disabled"`
+	HasProfile     bool   `db:"has_profile" json:"hasProfile"`
+	IsCurrent      bool   `db:"is_current" json:"isCurrent"`
+	LastActiveTime string `db:"last_active_time" json:"lastActiveTime"`
 }
 
 func ListManagedUsers(c *fiber.Ctx) error {
 	users := []managedUser{}
 	err := database.DBConn.Select(&users, database.Bind(`SELECT a.id, COALESCE(a.username, '') AS username,
 		COALESCE(u.realname, '') AS realname, a.roles, a.disabled,
-		u.id IS NOT NULL AS has_profile, a.id = ? AS is_current
+		u.id IS NOT NULL AS has_profile, a.id = ? AS is_current,
+		COALESCE(a.last_active_time, '') AS last_active_time
 		FROM t_user_account a LEFT JOIN t_user u ON u.id::text = a.userid ORDER BY lower(a.username), a.id`),
 		middleware.CurrentSession(c).ID)
 	if err != nil {
@@ -154,7 +156,8 @@ func UpdateManagedUser(c *fiber.Ctx) error {
 	return writeManagedUser(c, func(tx *sqlx.Tx, session middleware.AccountSession) error {
 		var user managedUser
 		err := tx.Get(&user, database.Bind(`SELECT a.id, COALESCE(a.username, '') AS username,
-			COALESCE(u.realname, '') AS realname, a.roles, a.disabled, u.id IS NOT NULL AS has_profile
+			COALESCE(u.realname, '') AS realname, a.roles, a.disabled, u.id IS NOT NULL AS has_profile,
+			COALESCE(a.last_active_time, '') AS last_active_time
 			FROM t_user_account a LEFT JOIN t_user u ON u.id::text = a.userid WHERE a.id = ?`), id)
 		if err != nil {
 			return err

@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { proxy } from './proxy';
 
@@ -7,9 +8,31 @@ function pathResolve(dir: string) {
   return resolve(__dirname, '.', dir);
 }
 
+function buildCommit() {
+  const suppliedCommit = process.env.APP_BUILD_COMMIT?.trim();
+  if (suppliedCommit) return suppliedCommit;
+
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: __dirname,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    // Docker 或源码归档可能没有 Git 仓库。
+    return null;
+  }
+}
+
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   plugins: [react()],
+  define: {
+    __APP_BUILD_INFO__: JSON.stringify({
+      builtAt: command === 'build' ? new Date().toISOString() : null,
+      commit: command === 'build' ? buildCommit() : null,
+    }),
+  },
   // 与后端同域部署在根路径，使用绝对路径避免深层路由刷新时资源 404
   base: '/',
   build: {
@@ -233,4 +256,4 @@ export default defineConfig({
     host: true,
     proxy,
   },
-});
+}));
