@@ -35,7 +35,7 @@ func OperationLog() fiber.Handler {
 		// 请求体必须在 c.Next() 之前取（handler 可能已经解析/消费）。
 		// 只读请求默认不开销这部分读取。
 		reqBody := ""
-		if trackWrite || isLogin {
+		if trackWrite && !isLogin && !isAccountManagementPath(path) {
 			reqBody = readRequestBody(c)
 		}
 
@@ -192,6 +192,12 @@ func isLoginPath(path string) bool {
 	return strings.HasSuffix(strings.ToLower(path), "/auth/login")
 }
 
+// 账号管理请求可携带密码，整个请求体均不采集，包括无效的 JSON。
+func isAccountManagementPath(path string) bool {
+	path = strings.TrimRight(strings.ToLower(path), "/")
+	return path == "/api/auth/password" || path == "/api/admin/users" || strings.HasPrefix(path, "/api/admin/users/")
+}
+
 func isWriteMethod(method string) bool {
 	switch method {
 	case fiber.MethodPost, fiber.MethodPatch, fiber.MethodPut, fiber.MethodDelete:
@@ -202,6 +208,9 @@ func isWriteMethod(method string) bool {
 
 // moduleFromPath 由第一段路径推导模块名
 func moduleFromPath(path string) string {
+	if strings.HasPrefix(strings.ToLower(path), "/api/admin/users") {
+		return "userManagement"
+	}
 	segments := splitPath(path)
 	if len(segments) < 2 {
 		return ""
@@ -219,6 +228,13 @@ func moduleFromPath(path string) string {
 
 // actionFromPath 由 HTTP 方法推导动作，登录单独处理
 func actionFromPath(method, path string) string {
+	path = strings.TrimRight(strings.ToLower(path), "/")
+	if path == "/api/auth/password" {
+		return "changePassword"
+	}
+	if strings.HasPrefix(path, "/api/admin/users/") && strings.HasSuffix(path, "/password") {
+		return "resetPassword"
+	}
 	if strings.HasPrefix(path, "/api/auth/") {
 		if isLoginPath(path) {
 			return "login"

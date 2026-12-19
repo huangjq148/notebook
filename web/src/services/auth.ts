@@ -9,3 +9,6 @@ export const login = (data: {
     data,
   });
 };
+
+export const changePassword = (data: { currentPassword: string; newPassword: string }) =>
+  request('/auth/password', { method: 'PATCH', data });

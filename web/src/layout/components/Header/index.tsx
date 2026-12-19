@@ -8,6 +8,8 @@ import { useNavigate } from 'react-router-dom';
 import { getTokenList } from '@/utils';
 import { setToken, deleteCatchToken } from '@/utils';
 import { getViewMode, isMobileDevice, setViewMode } from '@/utils/device';
+import ChangePasswordModal from '@/components/ChangePasswordModal';
+import { rolesFromToken, setRoles } from '@/utils/auth';
 
 const LayoutHeader = (props: { collapsed: boolean; setCollapsed: (val: boolean) => void }) => {
   const { collapsed, setCollapsed } = props;
@@ -26,6 +28,7 @@ const LayoutHeader = (props: { collapsed: boolean; setCollapsed: (val: boolean) 
     token: '',
   });
   const [switchModalOpen, setSwitchModalOpen] = useState(false);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
 
   // 手机设备、或用户主动选了电脑版时，才露出「移动版」回切入口
   const showMobileEntry = isMobileDevice() || getViewMode() === 'pc';
@@ -60,6 +63,7 @@ const LayoutHeader = (props: { collapsed: boolean; setCollapsed: (val: boolean) 
       },
       selectedUser.username,
     );
+    setRoles(rolesFromToken(selectedUser.token));
     window.location.reload();
   };
 
@@ -102,6 +106,11 @@ const LayoutHeader = (props: { collapsed: boolean; setCollapsed: (val: boolean) 
         key: 'switch-account',
       },
       {
+        label: '修改密码',
+        key: 'change-password',
+        onClick: () => setPasswordModalOpen(true),
+      },
+      {
         label: <div onClick={logout}>退出</div>,
         key: 'logout',
       },
@@ -133,6 +142,7 @@ const LayoutHeader = (props: { collapsed: boolean; setCollapsed: (val: boolean) 
         background: colorBgContainer,
       }}
     >
+      <ChangePasswordModal open={passwordModalOpen} onClose={() => setPasswordModalOpen(false)} />
       <Modal
         title="切换用户"
         open={switchModalOpen}

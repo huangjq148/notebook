@@ -23,6 +23,7 @@ func SetupRoutes(app *fiber.App) {
 	authRouter.Post("/login", api.Login)
 
 	authVerifyRouter := apiRoot.Use(middleware.Protected()).Use(middleware.User())
+	authVerifyRouter.Patch("/auth/password", api.ChangePassword)
 
 	overviewRouter := authVerifyRouter.Group("/overview")
 	overviewRouter.Get("", api.OverviewData)
@@ -112,4 +113,10 @@ func SetupRoutes(app *fiber.App) {
 	// options 必须注册在 /:id 之前，否则会被当成 id 参数
 	operationLogRouter.Get("/options", api.QueryOperationLogOptions)
 	operationLogRouter.Get("/:id", api.GetOperationLogById)
+
+	adminUsers := authVerifyRouter.Group("/admin/users", middleware.AdminOnly())
+	adminUsers.Get("", api.ListManagedUsers)
+	adminUsers.Post("", api.CreateManagedUser)
+	adminUsers.Patch("/:id", api.UpdateManagedUser)
+	adminUsers.Patch("/:id/password", api.ResetManagedUserPassword)
 }

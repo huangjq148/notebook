@@ -29,6 +29,16 @@ export function setRoles(raw?: string | null) {
   localStorage.setItem(rolesKey, raw ?? '');
 }
 
+export function rolesFromToken(token: string): string | undefined {
+  try {
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const { roles } = JSON.parse(atob(payload));
+    return typeof roles === 'string' ? roles : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** 读取当前登录用户的角色 */
 export function getRoles(): string[] {
   return parseRoles(localStorage.getItem(rolesKey));
@@ -125,4 +135,13 @@ export function deleteCatchToken(username: string) {
   }[] = cacheStr ? JSON.parse(cacheStr) : [];
   const newList = cacheList.filter((item) => item.username !== username);
   localStorage.setItem('login_token_list', JSON.stringify(newList));
+}
+
+export function clearActiveSession() {
+  const activeToken = getAccessToken();
+  removeToken();
+  if (activeToken) {
+    const cached = getTokenList() as { token: string }[];
+    localStorage.setItem('login_token_list', JSON.stringify(cached.filter((item) => item.token !== activeToken)));
+  }
 }

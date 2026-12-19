@@ -28,6 +28,8 @@ const Password = () => {
       message.success('登录成功');
       // 手机登录完直接进移动端订单页，电脑还是概览
       navigate(resolveHomePath(), { replace: true });
+    } catch {
+      // 请求层负责显示登录错误。
     } finally {
       setLoading(false);
     }

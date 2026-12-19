@@ -1,3 +1,4 @@
+import { LockOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { BackIcon, DesktopIcon, DraftIcon, ExportIcon } from './icons';
 import styles from './AppBar.module.less';
@@ -18,17 +19,18 @@ type AppBarProps = {
   canExport?: boolean;
   /** 首页：切到电脑版 */
   onGoDesktop?: () => void;
+  onChangePassword?: () => void;
   /** 首页：列表滚动后收起副标题、标题降级，把高度还给内容 */
   compact?: boolean;
 };
 
 /**
  * 两个变体：
- * - home：22px 标题 + 日期副标题，右侧三枚动作（电脑版 / 草稿箱 / 导出）同一行同一基线
+ * - home：22px 标题 + 日期副标题，右侧操作同一行同一基线
  * - back：返回 + 16px 标题，右侧可放文字入口
  *
  * home 的动作全部由本组件渲染，不再由调用方拼 `right`——
- * 三个入口的尺寸、间距、按压反馈只有一处定义，才不会出现
+ * 各入口的尺寸、间距、按压反馈只有一处定义，才不会出现
  * 图标 21px、文字 12.5px、圆钮 44px 混排的参差。
  */
 const AppBar = ({
@@ -42,6 +44,7 @@ const AppBar = ({
   onExport,
   canExport = true,
   onGoDesktop,
+  onChangePassword,
   compact = false,
 }: AppBarProps) => {
   const navigate = useNavigate();
@@ -78,6 +81,12 @@ const AppBar = ({
             <button type="button" className={styles.desktop} aria-label="切换到电脑版" onClick={onGoDesktop}>
               <DesktopIcon />
               <span>电脑版</span>
+            </button>
+          ) : null}
+
+          {onChangePassword ? (
+            <button type="button" className={styles.iconButton} aria-label="修改密码" onClick={onChangePassword}>
+              <LockOutlined style={{ fontSize: 20 }} />
             </button>
           ) : null}
 

@@ -5,6 +5,7 @@ import {
   OrderedListOutlined,
   ProductOutlined,
   StockOutlined,
+  TeamOutlined,
 } from '@ant-design/icons';
 import { flattenMenu, generateMenuKeys } from '../utils';
 import lazyLoad from '../utils/lazyLoad';
@@ -101,6 +102,13 @@ const menuRoutes: Router[] = [
   //     },
   //   ],
   // },
+  {
+    path: 'users',
+    label: '用户管理',
+    icon: <TeamOutlined />,
+    roles: ['admin'],
+    element: <AdminRoute>{lazyLoad('@/pages/userManagement')}</AdminRoute>,
+  },
   {
     path: 'operation-log',
     label: '操作日志',

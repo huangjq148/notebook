@@ -103,6 +103,7 @@ func QueryOperationLogOptions(c *fiber.Ctx) error {
 		{"value": "stock", "label": "库存"},
 		{"value": "alarm", "label": "定时提醒"},
 		{"value": "user", "label": "用户"},
+		{"value": "userManagement", "label": "用户管理"},
 		{"value": "system", "label": "系统（数据同步）"},
 		{"value": "auth", "label": "登录"},
 		{"value": "studentWork", "label": "作业"},
@@ -114,6 +115,8 @@ func QueryOperationLogOptions(c *fiber.Ctx) error {
 		{"value": "update", "label": "修改"},
 		{"value": "delete", "label": "删除"},
 		{"value": "login", "label": "登录"},
+		{"value": "changePassword", "label": "修改密码"},
+		{"value": "resetPassword", "label": "重置密码"},
 		{"value": "logout", "label": "退出"},
 		{"value": "other", "label": "其他"},
 	}

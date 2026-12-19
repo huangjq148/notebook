@@ -16,6 +16,7 @@ import { formatQuantity } from '@/utils/orderMoney';
 import { useImageExport } from './useImageExport';
 import styles from './Home.module.less';
 import { setViewMode } from '@/utils/device';
+import ChangePasswordModal from '@/components/ChangePasswordModal';
 
 const PAGE_SIZE = 20;
 const WEEK = 6;
@@ -93,6 +94,7 @@ const Home = () => {
   // 往下翻时汇总卡收成一行，把屏幕让给列表
   const [compact, setCompact] = useState(false);
   const [showToTop, setShowToTop] = useState(false);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   // 导出图片：进入多选后卡片变勾选，底部换成「全选 / 生成图片」
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -465,6 +467,7 @@ const Home = () => {
 
   return (
     <div className={styles.page}>
+      <ChangePasswordModal open={passwordModalOpen} onClose={() => setPasswordModalOpen(false)} />
       <AppBar
         variant="home"
         compact={compact}
@@ -475,6 +478,7 @@ const Home = () => {
         onExport={selectMode ? undefined : () => enterSelect()}
         canExport={orders.length > 0}
         onGoDesktop={selectMode ? undefined : goDesktop}
+        onChangePassword={selectMode ? undefined : () => setPasswordModalOpen(true)}
         right={
           selectMode ? (
             <button type="button" className={styles.barText} onClick={exitSelect}>

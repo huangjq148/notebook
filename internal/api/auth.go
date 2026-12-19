@@ -29,6 +29,8 @@ type Account struct {
 	CreateUser *string `db:"createuser"`
 	CreateTime string  `db:"createtime"`
 	UpdateTime string  `db:"updatetime"`
+	Disabled   bool    `db:"disabled"`
+	Version    int     `db:"session_version"`
 }
 
 // Hello hanlde api status
@@ -49,9 +51,11 @@ func Login(c *fiber.Ctx) error {
 	//
 	// roles 列在老库可能不存在：只有启动探测到该列时才查询，避免 Unknown column 直接 500。
 	// 探测结果由 database.EnsureRoleSupport() 在 main.go 里缓存。
-	loginSql := "select id,COALESCE(userId, '') AS userId,username,password from t_user_account where lower(username)=lower(?)"
+	const accountFields = "select id, COALESCE(userId, '') AS userId, username, password, disabled, session_version"
+	const byUsername = " from t_user_account where lower(username)=lower(?) order by id limit 1"
+	loginSql := accountFields + byUsername
 	if database.RoleColumnReady() {
-		loginSql = "select id,COALESCE(userId, '') AS userId,username,password,roles from t_user_account where lower(username)=lower(?)"
+		loginSql = accountFields + ", roles" + byUsername
 	}
 
 	e := db.Get(&accountInfo, database.Bind(loginSql), input.Username)
@@ -62,10 +66,10 @@ func Login(c *fiber.Ctx) error {
 		database.MarkRoleColumnMissing()
 		fmt.Println("[warn] [角色] 查询 t_user_account.roles 失败（42703），已降级为无角色模式，" +
 			database.RoleColumnHint)
-		e = db.Get(&accountInfo, database.Bind("select id,COALESCE(userId, '') AS userId,username,password from t_user_account where lower(username)=lower(?)"), input.Username)
+		e = db.Get(&accountInfo, database.Bind(accountFields+byUsername), input.Username)
 	}
 
-	if e != nil || !passwordMatches(accountInfo.Password, input.Password) {
+	if e != nil || accountInfo.Disabled || !passwordMatches(accountInfo.Password, input.Password) {
 		if e != nil {
 			fmt.Println("err=", e)
 		}
@@ -82,6 +86,8 @@ func Login(c *fiber.Ctx) error {
 	}
 	claims["username"] = accountInfo.Username
 	claims["user_id"] = userId
+	claims["account_id"] = accountInfo.Id
+	claims["session_version"] = accountInfo.Version
 	// roles 用逗号串（与库里存储格式一致）；为空/缺失一律回落 user，
 	// 保证「角色信息缺失」不会变成「无限制」。
 	roles := utils.NormalizeRoles(accountInfo.Roles)

@@ -1,7 +1,7 @@
 import { message } from 'antd';
 import type { AxiosError, AxiosRequestConfig, AxiosResponse } from 'axios';
 import axios from 'axios';
-import { getAccessToken } from './auth';
+import { clearActiveSession, getAccessToken } from './auth';
 
 // axios 配置及拦截器
 axios.defaults.timeout = 30000;
@@ -45,7 +45,11 @@ axios.interceptors.response.use(
       message: string;
     }>,
   ) => {
-    if (error?.response?.data.code === 401 || error.status === 401) {
+    if (error.response?.data?.code === 401 || error.response?.status === 401) {
+      const token = getAccessToken();
+      if (token && error.config?.headers.Authorization === `Bearer ${token}`) {
+        clearActiveSession();
+      }
       if (error?.response?.data?.message) {
         message.error(error?.response?.data?.message);
       } else {
@@ -54,8 +58,8 @@ axios.interceptors.response.use(
       if (location.pathname !== '/login') {
         window.location.href = '/login';
       }
-    } else if (error?.response?.data?.message) {
-      message.error(error?.response?.data?.message);
+    } else {
+      message.error(error.response?.data?.message || '请求失败，请稍后重试');
     }
     return Promise.reject(error?.response?.data || error);
   },
